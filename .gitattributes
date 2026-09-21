@@ -1,0 +1,7 @@
+# Shell scripts run inside Linux containers and must keep LF line endings
+# regardless of the checkout platform's core.autocrlf setting; a CRLF
+# shebang line makes /bin/sh fail with a misleading "no such file or
+# directory" error.
+*.sh text eol=lf
+Dockerfile text eol=lf
+entrypoint.sh text eol=lf

@@ -37,7 +37,7 @@ def test_dsql_engine_uses_official_adapter_and_iam_configuration(monkeypatch):
     config = Settings(
         database_backend="aurora-dsql",
         aurora_dsql_endpoint="example.dsql.us-east-1.on.aws",
-        aurora_dsql_user="foodie_app",
+        aurora_dsql_user="fork_and_tell_app",
         database_pool_size=1,
         database_max_overflow=0,
     )
@@ -47,15 +47,15 @@ def test_dsql_engine_uses_official_adapter_and_iam_configuration(monkeypatch):
     assert engine is expected_engine
     assert captured == {
         "host": "example.dsql.us-east-1.on.aws",
-        "user": "foodie_app",
+        "user": "fork_and_tell_app",
         "dbname": "postgres",
         "driver": "psycopg",
-        "application_name": "foodie-api",
+        "application_name": "fork-and-tell-api",
         "pool_pre_ping": True,
         "pool_recycle": 3300,
         "pool_size": 1,
         "max_overflow": 0,
     }
     assert str(database_url(config)) == (
-        "auroradsql+psycopg://foodie_app@example.dsql.us-east-1.on.aws/postgres"
+        "auroradsql+psycopg://fork_and_tell_app@example.dsql.us-east-1.on.aws/postgres"
     )

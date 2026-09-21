@@ -1,5 +1,5 @@
 [project]
-name = "foodie-backend"
+name = "fork-and-tell-backend"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
@@ -14,6 +14,7 @@ dependencies = [
   "python-multipart>=0.0.20,<1",
   "PyJWT>=2.10,<3",
   "pydantic-settings>=2.7,<3",
+  "pywebpush>=2.0,<3",
   "sqlalchemy>=2.0,<3",
   "uvicorn[standard]>=0.34,<1",
 ]

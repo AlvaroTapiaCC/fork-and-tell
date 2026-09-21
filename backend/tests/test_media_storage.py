@@ -71,7 +71,7 @@ def test_local_storage_rejects_keys_outside_its_root(tmp_path):
 def test_s3_storage_uses_private_object_key_and_short_lived_download():
     client = FakeS3Client()
     storage = S3MediaStorage(
-        bucket="foodie-private",
+        bucket="fork-and-tell-private",
         prefix="course/group",
         region="us-east-1",
         presigned_url_expiration_seconds=120,
@@ -89,7 +89,7 @@ def test_s3_storage_uses_private_object_key_and_short_lived_download():
     assert key == f"course/group/photos/{media_id}.webp"
     assert client.upload == {
         "contents": b"image-contents",
-        "bucket": "foodie-private",
+        "bucket": "fork-and-tell-private",
         "key": key,
         "extra_args": {"ContentType": "image/webp"},
     }
@@ -97,9 +97,9 @@ def test_s3_storage_uses_private_object_key_and_short_lived_download():
     assert location == RemoteMediaLocation(url="https://signed.example/photo")
     assert client.presigned == {
         "operation": "get_object",
-        "params": {"Bucket": "foodie-private", "Key": key},
+        "params": {"Bucket": "fork-and-tell-private", "Key": key},
         "expires_in": 120,
     }
 
     storage.delete(key)
-    assert client.deleted == {"bucket": "foodie-private", "key": key}
+    assert client.deleted == {"bucket": "fork-and-tell-private", "key": key}

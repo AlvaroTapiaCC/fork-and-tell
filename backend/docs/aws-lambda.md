@@ -97,7 +97,7 @@ SEED_DEMO_DATA=false
 MEDIA_STORAGE_BACKEND=s3
 MEDIA_S3_BUCKET=<bucket-privado>
 MEDIA_S3_REGION=<region>
-MEDIA_S3_PREFIX=foodie
+MEDIA_S3_PREFIX=fork-and-tell
 MEDIA_PRESIGNED_URL_EXPIRATION_SECONDS=300
 ```
 
@@ -106,7 +106,7 @@ Para DSQL se reemplaza la configuración de conexión:
 ```text
 DATABASE_BACKEND=aurora-dsql
 AURORA_DSQL_ENDPOINT=<cluster-id>.dsql.<region>.on.aws
-AURORA_DSQL_USER=foodie_app
+AURORA_DSQL_USER=fork_and_tell_app
 AURORA_DSQL_DATABASE=postgres
 ```
 
@@ -180,7 +180,7 @@ base de datos.
 No se usa `admin` desde la API:
 
 1. Un operador se conecta una vez como `admin` y crea el rol de base de datos
-   `foodie_app` con los privilegios DML mínimos sobre el esquema de la app.
+   `fork_and_tell_app` con los privilegios DML mínimos sobre el esquema de la app.
 2. Se asocia ese rol de base de datos a la execution role de Lambda mediante
    `AWS IAM GRANT`.
 3. La execution role recibe `dsql:DbConnect` únicamente sobre el ARN del

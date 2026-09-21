@@ -24,7 +24,7 @@ def sample_session() -> AuthenticatedSession:
         user_id=uuid4(),
         email="demo@example.com",
         handle="@demo",
-        name="Demo Foodie",
+        name="Demo Fork & Tell",
         expires_at=datetime.now(UTC) + timedelta(hours=1),
     )
 

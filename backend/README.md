@@ -141,7 +141,7 @@ Por ejemplo, después del login del siguiente bloque, reemplaza
 `foto-del-plato.jpg` por una imagen propia:
 
 ```console
-curl -i -b foodie-cookie.txt \
+curl -i -b fork-and-tell-cookie.txt \
   -H 'Origin: http://localhost:5173' \
   -F 'restaurant_id=20000000-0000-4000-8000-000000000001' \
   -F 'dish_name=Pastel de choclo' \
@@ -207,31 +207,31 @@ reseñas normales.
 Para probar el contrato conservando la cookie entre comandos:
 
 ```console
-curl -i -c foodie-cookie.txt \
+curl -i -c fork-and-tell-cookie.txt \
   -H 'Origin: http://localhost:5173' \
   -H 'Content-Type: application/json' \
   -d '{"email":"demo@example.com","password":"demo-password"}' \
   http://localhost:5173/api/v1/auth/login
 
-curl -i -b foodie-cookie.txt \
+curl -i -b fork-and-tell-cookie.txt \
   http://localhost:5173/api/v1/auth/session
 
-curl -i -b foodie-cookie.txt \
+curl -i -b fork-and-tell-cookie.txt \
   'http://localhost:5173/api/v1/feed?limit=2'
 
-curl -i -b foodie-cookie.txt \
+curl -i -b fork-and-tell-cookie.txt \
   http://localhost:5173/api/v1/reviews/30000000-0000-4000-8000-000000000001
 
-curl -i -b foodie-cookie.txt \
+curl -i -b fork-and-tell-cookie.txt \
   'http://localhost:5173/api/v1/restaurants?limit=3&offset=0'
 
-curl -i -b foodie-cookie.txt \
+curl -i -b fork-and-tell-cookie.txt \
   -H 'Origin: http://localhost:5173' \
   -H 'Content-Type: application/json' \
   -d '{"name":"Restaurante del curso","address":"Monjitas 550, Santiago","latitude":-33.4369,"longitude":-70.6448,"cuisine_styles":["chilena","vegana"]}' \
   http://localhost:5173/api/v1/restaurants
 
-curl -i -b foodie-cookie.txt \
+curl -i -b fork-and-tell-cookie.txt \
   -H 'Origin: http://localhost:5173' \
   -X POST http://localhost:5173/api/v1/auth/logout
 ```

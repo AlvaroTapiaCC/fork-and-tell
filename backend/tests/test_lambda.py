@@ -18,7 +18,7 @@ from app.services.auth import AuthenticatedSession, IssuedSession
 
 
 class LambdaContext:
-    function_name = "foodie-api-test"
+    function_name = "fork-and-tell-api-test"
     aws_request_id = "test-request"
 
 
@@ -83,7 +83,7 @@ def test_lambda_handler_preserves_login_and_logout_cookies(monkeypatch):
         user_id=uuid4(),
         email="demo@example.com",
         handle="@demo",
-        name="Demo Foodie",
+        name="Demo Fork & Tell",
         expires_at=datetime.now(UTC) + timedelta(hours=1),
     )
     monkeypatch.setattr(
@@ -169,7 +169,7 @@ def test_lambda_handler_parses_multipart_review_upload(monkeypatch):
         user_id=uuid4(),
         email="demo@example.com",
         handle="@demo",
-        name="Demo Foodie",
+        name="Demo Fork & Tell",
         expires_at=datetime.now(UTC) + timedelta(hours=1),
     )
     timestamp = datetime(2026, 8, 25, tzinfo=UTC)
@@ -197,7 +197,7 @@ def test_lambda_handler_parses_multipart_review_upload(monkeypatch):
     image = BytesIO()
     Image.new("RGB", (2, 2), color="tomato").save(image, format="PNG")
     image_bytes = image.getvalue()
-    boundary = "foodie-boundary"
+    boundary = "fork-and-tell-boundary"
     multipart = (
         (
             f"--{boundary}\r\n"
@@ -257,7 +257,7 @@ def test_lambda_handler_serves_feed_and_review_detail(monkeypatch):
         user_id=uuid4(),
         email="demo@example.com",
         handle="@demo",
-        name="Demo Foodie",
+        name="Demo Fork & Tell",
         expires_at=datetime.now(UTC) + timedelta(hours=1),
     )
     timestamp = datetime(2026, 8, 25, 12, tzinfo=UTC)

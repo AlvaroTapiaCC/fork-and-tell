@@ -21,7 +21,7 @@ class MediaStorageBackend(StrEnum):
 class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     database_backend: DatabaseBackend = DatabaseBackend.POSTGRESQL
-    database_url: str = "postgresql+psycopg://foodie:foodie@localhost:5432/foodie"
+    database_url: str = "postgresql+psycopg://fork_and_tell:fork_and_tell@localhost:5432/fork_and_tell"
     aurora_dsql_endpoint: str | None = None
     aurora_dsql_user: str | None = None
     aurora_dsql_database: str = "postgres"
@@ -38,8 +38,11 @@ class Settings(BaseSettings):
     media_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1)
     media_s3_bucket: str | None = None
     media_s3_region: str | None = None
-    media_s3_prefix: str = "foodie"
+    media_s3_prefix: str = "fork-and-tell"
     media_presigned_url_expiration_seconds: int = Field(default=300, ge=1, le=3600)
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str = "mailto:demo@example.com"
     model_config = SettingsConfigDict(extra="ignore")
 
     @field_validator("media_s3_bucket", "media_s3_region", mode="before")

@@ -79,7 +79,7 @@ Thumbs.db
 !.env.local.example
 *.pem
 credentials.json
-foodie-cookie.txt
+fork-and-tell-cookie.txt
 
 # Logs
 *.log
@@ -127,3 +127,6 @@ coverage/
 cdk.out/
 .dynamodb/
 shared-local-instance.db
+
+CLAUDE.md
+PLAN.md

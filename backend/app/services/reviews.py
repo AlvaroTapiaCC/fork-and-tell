@@ -14,6 +14,7 @@ from app.db.retry import run_transaction_with_retry
 from app.db.schema import photos, restaurants, reviews
 from app.db.session import engine
 from app.media.storage import MediaLocation, MediaStorage, MediaStorageError
+from app.services import push as push_service
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +201,10 @@ def create_review(
         size_bytes=validated_image.size_bytes,
         created_at=timestamp,
     )
+    # Push runs after the review is durably persisted: a delivery failure to
+    # one or all subscribers must never undo the review or fail this request.
+    push_service.notify_new_review(review_id=review_id, dish_name=dish_name, author_id=author_id)
+
     return Review(
         id=review_id,
         author_id=author_id,

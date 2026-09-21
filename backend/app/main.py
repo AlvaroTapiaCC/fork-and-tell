@@ -4,11 +4,12 @@ from mangum import Mangum
 
 from app.api.auth import router as auth_router
 from app.api.feed import router as feed_router
+from app.api.push import router as push_router
 from app.api.restaurants import router as restaurants_router
 from app.api.reviews import photos_router, reviews_router
 from app.core.config import settings
 
-app = FastAPI(title="Foodie API", version="0.1.0")
+app = FastAPI(title="Fork & Tell API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -21,6 +22,7 @@ app.include_router(restaurants_router, prefix="/api/v1")
 app.include_router(reviews_router, prefix="/api/v1")
 app.include_router(photos_router, prefix="/api/v1")
 app.include_router(feed_router, prefix="/api/v1")
+app.include_router(push_router, prefix="/api/v1")
 
 
 @app.get("/healthz", tags=["health"])

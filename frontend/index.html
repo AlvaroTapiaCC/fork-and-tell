@@ -3,29 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Punto de partida del frontend Foodie" />
-    <title>Foodie · Sesión y restaurantes</title>
+    <meta name="description" content="Fork &amp; Tell: feed de reseñas, offline y notificaciones push" />
+    <title>Fork &amp; Tell</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#236A4C" />
+    <link rel="icon" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   </head>
   <body>
     <main class="shell">
       <header class="hero">
         <p class="eyebrow">ICC4203 · Entrega 2</p>
-        <h1>Frontend conectado</h1>
-        <p>
-          Este esqueleto usa Vite con HTML y JavaScript nativos. Comprueba la
-          conexión, el ciclo de sesión y una colección protegida antes de
-          comenzar a construir la PWA.
-        </p>
+        <h1>Fork &amp; Tell</h1>
+        <p
+          id="connectivity-status"
+          class="status connectivity-status"
+          role="status"
+          aria-live="polite"
+        ></p>
       </header>
 
       <section class="card" aria-labelledby="connection-title">
         <div>
           <p class="step">Paso 1</p>
           <h2 id="connection-title">Estado de la API</h2>
-          <p>
-            La solicitud usa <code>GET /healthz</code> a través del mismo origen
-            que sirve esta página.
-          </p>
         </div>
         <button id="check-api" type="button">Comprobar conexión</button>
         <p id="api-status" class="status" role="status" aria-live="polite">
@@ -43,22 +44,11 @@
         <div>
           <p class="step">Paso 2</p>
           <h2 id="auth-title">Ciclo de autenticación</h2>
-          <p>
-            La interfaz consulta al backend para saber si existe una sesión; no
-            intenta leer el JWT ni la cookie directamente.
-          </p>
         </div>
 
-        <div id="auth-loading" class="auth-panel">
-          <p>Espera mientras el backend responde.</p>
-        </div>
+        <div id="auth-loading" class="auth-panel"></div>
 
         <div id="auth-anonymous" class="auth-panel" hidden>
-          <p>
-            Al autenticarte, el backend entrega una cookie
-            <code>HttpOnly</code>. JavaScript no puede leerla; el navegador la
-            adjunta a las solicitudes con <code>credentials: "include"</code>.
-          </p>
           <form id="login-form">
             <label for="email">Correo</label>
             <input
@@ -85,7 +75,6 @@
         </div>
 
         <div id="auth-authenticated" class="auth-panel" hidden>
-          <p>El backend confirmó esta identidad:</p>
           <dl class="session-summary">
             <div>
               <dt>Nombre</dt>
@@ -108,10 +97,6 @@
         </div>
 
         <div id="auth-unavailable" class="auth-panel" hidden>
-          <p>
-            Este estado es distinto de una sesión ausente: no fue posible
-            obtener una respuesta confiable del servicio de autenticación.
-          </p>
           <button id="retry-session" type="button">Volver a intentar</button>
         </div>
 
@@ -136,28 +121,17 @@
         <div>
           <p class="step">Paso 3</p>
           <h2 id="restaurants-title">Restaurantes</h2>
-          <p>
-            Esta colección protegida sólo se solicita después de que el backend
-            confirma una sesión vigente.
-          </p>
         </div>
 
-        <div id="restaurants-loading" class="restaurants-panel" hidden>
-          <p>Espera mientras se consulta la primera página.</p>
-        </div>
+        <div id="restaurants-loading" class="restaurants-panel" hidden></div>
 
         <div id="restaurants-ready" class="restaurants-panel" hidden>
           <ul id="restaurants-list" class="restaurant-list"></ul>
         </div>
 
-        <div id="restaurants-empty" class="restaurants-panel" hidden>
-          <p>No hay restaurantes disponibles todavía.</p>
-        </div>
+        <div id="restaurants-empty" class="restaurants-panel" hidden></div>
 
         <div id="restaurants-error" class="restaurants-panel" hidden>
-          <p>
-            La sesión sigue vigente, pero no fue posible obtener la colección.
-          </p>
           <button id="retry-restaurants" type="button">Volver a intentar</button>
         </div>
 
@@ -172,12 +146,69 @@
         </p>
       </section>
 
+      <section id="push-card" class="card" aria-labelledby="push-title" hidden>
+        <div>
+          <p class="step">Paso 4</p>
+          <h2 id="push-title">Notificaciones push</h2>
+        </div>
+        <button id="enable-push" type="button">Activar notificaciones</button>
+        <p id="push-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="feed-view">
+        <section id="feed-card" class="card" aria-labelledby="feed-title" hidden>
+          <div>
+            <p class="step">Paso 5</p>
+            <h2 id="feed-title">Feed</h2>
+          </div>
+          <ul id="feed-list" class="feed-list"></ul>
+          <p id="feed-status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+        </section>
+
+        <section id="review-form-card" class="card" aria-labelledby="review-form-title" hidden>
+          <div>
+            <p class="step">Paso 6</p>
+            <h2 id="review-form-title">Publicar una reseña</h2>
+          </div>
+          <form id="review-form">
+            <label for="review-restaurant">Restaurante</label>
+            <select id="review-restaurant" name="restaurant_id" required></select>
+
+            <label for="review-dish-name">Plato</label>
+            <input id="review-dish-name" name="dish_name" type="text" maxlength="120" required />
+
+            <label for="review-text">Reseña</label>
+            <textarea
+              id="review-text"
+              name="text"
+              rows="3"
+              maxlength="2000"
+              required
+            ></textarea>
+
+            <label for="review-photo">Fotografía</label>
+            <input id="review-photo" name="photo" type="file" accept="image/png,image/jpeg,image/webp" required />
+
+            <button id="review-submit" type="submit">Publicar reseña</button>
+          </form>
+          <p id="review-form-status" class="status" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+
+      <section id="review-detail-view" hidden>
+        <section id="review-detail-card" class="card" aria-labelledby="review-detail-title">
+          <div>
+            <p class="step">Reseña</p>
+            <h2 id="review-detail-title">Detalle de la reseña</h2>
+          </div>
+          <button id="back-to-feed" type="button">Volver al feed</button>
+          <div id="review-detail-content"></div>
+          <p id="review-detail-status" class="status" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+
       <footer>
         <p>Origen actual: <code id="current-origin"></code></p>
-        <p>
-          El <em>manifest</em>, el <em>service worker</em> y la instalación como
-          PWA son parte de la entrega, no de este esqueleto.
-        </p>
       </footer>
     </main>
     <script type="module" src="/src/main.js"></script>
