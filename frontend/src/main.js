@@ -255,15 +255,20 @@ function updateConnectivity() {
   reviewPhotoInput.disabled = disableWrites;
 }
 
+// The review detail works as its own screen: style.css hides the other cards
+// while data-view is "review", without touching their own hidden state.
 function showFeedView() {
+  document.body.dataset.view = "feed";
   feedView.hidden = false;
   reviewDetailView.hidden = true;
   renderFeed(feed.state);
 }
 
 function showReviewDetailView(reviewId) {
+  document.body.dataset.view = "review";
   feedView.hidden = true;
   reviewDetailView.hidden = false;
+  window.scrollTo(0, 0);
   reviewDetail.load(reviewId);
 }
 
@@ -444,19 +449,58 @@ window.addEventListener("popstate", () => {
   }
 });
 
+// Losing the connection with the app already open shows the same read-only
+// view as opening it offline: the saved feed copy, flagged as possibly
+// outdated, and no write operations or content that can't be refreshed.
+function showOfflineReadOnly() {
+  if (auth.state.status !== AUTH_STATES.AUTHENTICATED) {
+    return;
+  }
+  restaurantsCard.hidden = true;
+  pushCard.hidden = true;
+  reviewFormCard.hidden = true;
+  feed.loadOfflineOnly();
+}
+
 // Coming back online does not prove the session is still valid: it may have
 // expired or been revoked while offline. Protected operations stay disabled
 // (the authenticated cards are hidden while auth is loading) until the
 // backend confirms the session again.
-window.addEventListener("online", () => {
-  updateConnectivity();
+function reverifyAfterReconnect() {
   if (auth.state.status === AUTH_STATES.LOADING) {
     return;
   }
   pendingReviewId = parseReviewIdFromPath(window.location.pathname);
   auth.restoreSession();
+}
+
+let lastKnownOnline = navigator.onLine;
+
+// iOS may resume a suspended home-screen app without delivering the
+// online/offline events that happened meanwhile, so the connection is also
+// re-checked whenever the app becomes visible again.
+function syncConnectivity() {
+  updateConnectivity();
+  const isOnline = navigator.onLine;
+  if (isOnline === lastKnownOnline) {
+    return;
+  }
+  lastKnownOnline = isOnline;
+  if (isOnline) {
+    reverifyAfterReconnect();
+  } else {
+    showOfflineReadOnly();
+  }
+}
+
+window.addEventListener("online", syncConnectivity);
+window.addEventListener("offline", syncConnectivity);
+window.addEventListener("pageshow", syncConnectivity);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    syncConnectivity();
+  }
 });
-window.addEventListener("offline", updateConnectivity);
 
 // The service worker asks an already open window to show a review when its
 // notification is selected, instead of reloading it with navigate().

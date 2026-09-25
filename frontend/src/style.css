@@ -355,6 +355,13 @@ select {
   font-size: 0.8rem;
 }
 
+/* The review detail is shown as its own screen: only the header (with the
+   connectivity indicator) and the review remain visible. */
+body[data-view="review"] .shell > .card,
+body[data-view="review"] .shell > footer {
+  display: none;
+}
+
 footer {
   padding: 1.25rem 0;
   color: #536057;

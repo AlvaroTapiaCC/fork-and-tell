@@ -121,6 +121,9 @@ def _deliver(subscription: dict, payload: str) -> None:
             vapid_claims={"sub": settings.vapid_subject},
             ttl=PUSH_TTL_SECONDS,
             timeout=PUSH_TIMEOUT_SECONDS,
+            # Without it the push service uses normal priority, which on
+            # Android waits for the browser to wake up instead of waking it.
+            headers={"Urgency": "high"},
         )
     except WebPushException as error:
         status_code = error.response.status_code if error.response is not None else None
