@@ -20,6 +20,9 @@ const MESSAGES = Object.freeze({
 
 function unavailableMessage(error) {
   if (error instanceof ApiError && error.kind === "network") {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return "Sin conexión. Necesitas conexión para iniciar sesión.";
+    }
     return "No fue posible conectar con el backend. Revisa los servicios y vuelve a intentar.";
   }
   const status = error instanceof ApiError && error.status ? ` (HTTP ${error.status})` : "";
