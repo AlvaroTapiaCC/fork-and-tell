@@ -127,6 +127,3 @@ coverage/
 cdk.out/
 .dynamodb/
 shared-local-instance.db
-
-CLAUDE.md
-PLAN.md

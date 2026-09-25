@@ -1,6 +1,6 @@
 // Bump this on every deploy that changes cached assets. activate() uses it
 // to drop caches from older versions.
-const CACHE_VERSION = "app-shell-v4";
+const CACHE_VERSION = "app-shell-v6";
 const APP_SHELL_URLS = [
   "/",
   "/index.html",
@@ -58,7 +58,11 @@ function isNavigationRequest(request) {
 // authenticated JSON belongs in IndexedDB, and a cached /healthz would report
 // a backend that is no longer there.
 function isStaticAsset(url) {
-  return url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/");
+  return (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname === "/manifest.webmanifest"
+  );
 }
 
 self.addEventListener("fetch", (event) => {
@@ -78,8 +82,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // The server answers with `Vary: Origin`, and Vite marks the bundles as
+  // `crossorigin`, so a strict match would miss them offline. These files
+  // are identical for every origin, so the Vary header is safe to ignore.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreVary: true }).then((cached) => {
       if (cached) {
         return cached;
       }
