@@ -400,6 +400,12 @@ loginForm.addEventListener("submit", async (event) => {
 });
 
 logoutButton.addEventListener("click", async () => {
+  // Logout is a write: without a connection nothing may change, not even the
+  // local push subscription, or the session would outlive its notifications.
+  if (!navigator.onLine) {
+    showStatus(authStatus, "Cerrar sesión requiere conexión.", "error");
+    return;
+  }
   // The subscription must be removed from the backend while the session
   // cookie is still valid, so this has to run before auth.logout().
   await pushController.disableForLogout();

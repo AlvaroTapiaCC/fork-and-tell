@@ -1,12 +1,29 @@
 // Bump this on every deploy that changes cached assets. activate() uses it
 // to drop caches from older versions.
-const CACHE_VERSION = "app-shell-v2";
-const APP_SHELL_URLS = ["/", "/index.html", "/manifest.webmanifest"];
+const CACHE_VERSION = "app-shell-v3";
+const APP_SHELL_URLS = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
+];
+
+// Vite renames the JS and CSS bundles on every build, so their URLs are read
+// from the cached index.html instead of being listed here. Without this the
+// bundles would only be cached on a later visit, and an offline reopening
+// right after installing the app would load an empty shell.
+async function cacheAppShell() {
+  const cache = await caches.open(CACHE_VERSION);
+  await cache.addAll(APP_SHELL_URLS);
+  const shellHtml = await (await cache.match("/index.html")).text();
+  const bundleUrls = shellHtml.match(/\/assets\/[^"']+/g) ?? [];
+  await cache.addAll(bundleUrls);
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(APP_SHELL_URLS)),
-  );
+  event.waitUntil(cacheAppShell());
 });
 
 self.addEventListener("activate", (event) => {
@@ -36,19 +53,17 @@ function isNavigationRequest(request) {
   return request.mode === "navigate";
 }
 
-// Authenticated JSON from /api/* must never be cached here: Cache Storage
-// is only for the static app shell, per the offline-data separation the
-// entrega requires (IndexedDB owns the feed).
-function isApiRequest(url) {
-  return url.pathname.startsWith("/api/");
+// Only static files are served from Cache Storage. Everything else the
+// gateway proxies (/api/*, /healthz, /docs) must always reach the network:
+// authenticated JSON belongs in IndexedDB, and a cached /healthz would report
+// a backend that is no longer there.
+function isStaticAsset(url) {
+  return url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/");
 }
 
 self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(event.request.url);
   if (event.request.method !== "GET" || requestUrl.origin !== self.location.origin) {
-    return;
-  }
-  if (isApiRequest(requestUrl)) {
     return;
   }
 
@@ -59,9 +74,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets (including Vite's hashed build files) are cached the
-  // first time they are fetched, so a later offline visit can reuse them
-  // without needing to know their hashed names ahead of time.
+  if (!isStaticAsset(requestUrl)) {
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) {
