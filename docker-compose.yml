@@ -38,11 +38,6 @@ services:
       - media-data:/data/media
   frontend:
     build: ./frontend
-    environment:
-      VITE_API_PROXY_TARGET: http://backend:8000
-    volumes:
-      - ./frontend:/app
-      - frontend-node-modules:/app/node_modules
   gateway:
     build: ./gateway
     depends_on:
@@ -85,5 +80,4 @@ services:
     entrypoint: ["/bin/sh", "/app/test-entrypoint.sh"]
 volumes:
   postgres-data:
-  frontend-node-modules:
   media-data:

@@ -7,6 +7,10 @@ RUN npm ci
 
 COPY . .
 
-EXPOSE 5173
+# The demo must run the production build, not the Vite dev server, so the
+# manifest, icons and service worker are verified with their real paths.
+RUN npm run build
 
-CMD ["npm", "run", "dev"]
+EXPOSE 4173
+
+CMD ["npm", "run", "preview"]

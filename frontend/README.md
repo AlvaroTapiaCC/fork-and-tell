@@ -40,7 +40,7 @@ El navegador entra siempre por el gateway nginx. nginx decide el servicio de
 destino según el path, sin exponer esa topología al JavaScript:
 
 ```text
-navegador -> gateway nginx -> /, assets y HMR -> Vite
+navegador -> gateway nginx -> /, assets (build) -> vite preview
                           \-> /api/*            -> FastAPI
                           \-> /healthz, /docs   -> FastAPI
 ```
@@ -166,8 +166,11 @@ docker compose up --build
 ```
 
 Abre <http://localhost:5173>. El gateway sirve el frontend y enruta las llamadas
-al backend. Vite observa los archivos montados desde `frontend/`, por lo que los
-cambios aparecen sin reconstruir la imagen.
+al backend. La imagen del frontend ejecuta `npm run build` y sirve `dist/` con
+`vite preview`, es decir, el build de producción: manifest, iconos y service
+worker se prueban con sus rutas reales. Como no hay recarga en caliente, cada
+cambio en `frontend/` requiere `docker compose up --build`; para iterar rápido
+usa [Ejecutar Vite directamente](#ejecutar-vite-directamente).
 
 Si el puerto está ocupado, define otro en tu archivo `.env` local mediante
 `GATEWAY_HTTP_PORT`. El valor predeterminado de Compose para HTTPS es 8443, pero
