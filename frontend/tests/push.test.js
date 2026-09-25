@@ -45,7 +45,7 @@ test("an unsupported browser is reported without touching permissions", async ()
   assert.equal(permissionReads, 0);
 });
 
-test("refresh distinguishes default, denied, granted-unsubscribed and active", async () => {
+test("refresh distinguishes default, denied, granted-unsubscribed, unconfirmed and active", async () => {
   const scenarios = [
     { permission: "default", subscription: null, expected: PUSH_STATES.DEFAULT },
     { permission: "denied", subscription: null, expected: PUSH_STATES.DENIED },
@@ -57,13 +57,20 @@ test("refresh distinguishes default, denied, granted-unsubscribed and active", a
     {
       permission: "granted",
       subscription: fakeSubscription(),
+      backendActive: false,
+      expected: PUSH_STATES.PENDING_REGISTRATION,
+    },
+    {
+      permission: "granted",
+      subscription: fakeSubscription(),
+      backendActive: true,
       expected: PUSH_STATES.ACTIVE,
     },
   ];
 
   for (const scenario of scenarios) {
     const controller = createPushController({
-      api: {},
+      api: { lookupPushSubscription: async () => ({ active: scenario.backendActive }) },
       getServiceWorkerRegistration: async () =>
         fakeRegistration({ subscription: scenario.subscription }),
       isSupported: () => true,
@@ -73,7 +80,87 @@ test("refresh distinguishes default, denied, granted-unsubscribed and active", a
     await controller.refresh();
 
     assert.equal(controller.state.status, scenario.expected);
+    assert.equal(controller.state.busy, false);
   }
+});
+
+test("refresh does not report active when the backend can't confirm the subscription", async () => {
+  const controller = createPushController({
+    api: {
+      lookupPushSubscription: async () => {
+        throw new ApiError("fetch failed", { kind: "network" });
+      },
+    },
+    getServiceWorkerRegistration: async () => fakeRegistration({ subscription: fakeSubscription() }),
+    isSupported: () => true,
+    getPermission: () => "granted",
+  });
+
+  await controller.refresh();
+
+  assert.equal(controller.state.status, PUSH_STATES.ERROR);
+});
+
+test("enable reports the pending-registration state before the backend confirms", async () => {
+  const seen = [];
+  let confirmRegistration;
+  const controller = createPushController({
+    api: {
+      pushPublicKey: async () => ({ public_key: "AAAA" }),
+      registerPushSubscription: () =>
+        new Promise((resolve) => {
+          confirmRegistration = resolve;
+        }),
+    },
+    getServiceWorkerRegistration: async () => fakeRegistration({ subscription: null }),
+    isSupported: () => true,
+    getPermission: () => "granted",
+    onStateChange: (state) => seen.push(state.status),
+  });
+
+  const enabling = controller.enable();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(controller.state.status, PUSH_STATES.PENDING_REGISTRATION);
+  assert.equal(controller.state.busy, true);
+
+  confirmRegistration();
+  await enabling;
+
+  assert.deepEqual(seen, [
+    PUSH_STATES.SUBSCRIBING,
+    PUSH_STATES.PENDING_REGISTRATION,
+    PUSH_STATES.ACTIVE,
+  ]);
+});
+
+test("discardInstallationSubscription unsubscribes locally without calling the backend", async () => {
+  const subscription = fakeSubscription();
+  const controller = createPushController({
+    api: {
+      deletePushSubscription: async () => {
+        throw new Error("must not call the backend without a session");
+      },
+    },
+    getServiceWorkerRegistration: async () => fakeRegistration({ subscription }),
+    isSupported: () => true,
+    getPermission: () => "granted",
+  });
+
+  await controller.discardInstallationSubscription();
+
+  assert.equal(subscription.unsubscribeCalls, 1);
+});
+
+test("disableForLogout does not wait for a service worker that never registered", async () => {
+  const controller = createPushController({
+    api: {},
+    getServiceWorkerRegistration: () => new Promise(() => {}),
+    getExistingServiceWorkerRegistration: async () => null,
+    isSupported: () => true,
+    getPermission: () => "granted",
+  });
+
+  await controller.disableForLogout();
 });
 
 test("enable never shows the browser dialog when permission is already granted", async () => {

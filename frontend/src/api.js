@@ -121,6 +121,12 @@ export function createApiClient(fetchImplementation = globalThis.fetch) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(subscription),
       }),
+    lookupPushSubscription: (endpoint) =>
+      request("/api/v1/push/subscriptions/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint }),
+      }),
     deletePushSubscription: (endpoint) =>
       request("/api/v1/push/subscriptions", {
         method: "DELETE",

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from pywebpush import WebPushException, webpush
+from requests import RequestException
 from sqlalchemy import insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -18,6 +19,13 @@ logger = logging.getLogger(__name__)
 # statuses; anything else (e.g. a transient 5xx) is left alone and can be
 # retried the next time a review is created.
 SUBSCRIPTION_GONE_STATUSES = {404, 410}
+
+# pywebpush defaults to TTL 0, which lets the push service drop the message
+# when the device is idle or briefly offline (e.g. Android Doze). A review
+# notification stays relevant for a while, so the push service may hold it.
+PUSH_TTL_SECONDS = 12 * 60 * 60
+# Delivery runs inside the review request; a slow push service must not hang it.
+PUSH_TIMEOUT_SECONDS = 10
 
 
 class PushStoreError(Exception):
@@ -71,6 +79,20 @@ def remove_subscription(*, user_id: UUID, endpoint: str) -> None:
         raise PushStoreError from error
 
 
+def is_subscription_registered(*, user_id: UUID, endpoint: str) -> bool:
+    try:
+        with engine.connect() as connection:
+            existing_id = connection.scalar(
+                select(push_subscriptions.c.id).where(
+                    push_subscriptions.c.user_id == user_id,
+                    push_subscriptions.c.endpoint == endpoint,
+                )
+            )
+    except SQLAlchemyError as error:
+        raise PushStoreError from error
+    return existing_id is not None
+
+
 def get_public_key() -> str | None:
     return settings.vapid_public_key
 
@@ -97,6 +119,8 @@ def _deliver(subscription: dict, payload: str) -> None:
             data=payload,
             vapid_private_key=settings.vapid_private_key,
             vapid_claims={"sub": settings.vapid_subject},
+            ttl=PUSH_TTL_SECONDS,
+            timeout=PUSH_TIMEOUT_SECONDS,
         )
     except WebPushException as error:
         status_code = error.response.status_code if error.response is not None else None
@@ -104,6 +128,9 @@ def _deliver(subscription: dict, payload: str) -> None:
             _delete_expired_subscription(subscription["id"])
         else:
             logger.warning("Push delivery failed with status %s", status_code)
+    except RequestException as error:
+        # A timeout or connection error is transient; the subscription is kept.
+        logger.warning("Push delivery failed: %s", type(error).__name__)
 
 
 def notify_new_review(*, review_id: UUID, dish_name: str, author_id: UUID) -> None:

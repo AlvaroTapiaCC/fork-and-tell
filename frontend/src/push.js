@@ -2,9 +2,11 @@ import { ApiError } from "./api.js";
 
 export const PUSH_STATES = Object.freeze({
   UNSUPPORTED: "unsupported",
+  CHECKING: "checking",
   DEFAULT: "default",
   GRANTED_UNSUBSCRIBED: "granted-unsubscribed",
   SUBSCRIBING: "subscribing",
+  PENDING_REGISTRATION: "pending-registration",
   ACTIVE: "active",
   DENIED: "denied",
   ERROR: "error",
@@ -12,12 +14,20 @@ export const PUSH_STATES = Object.freeze({
 
 const MESSAGES = Object.freeze({
   [PUSH_STATES.UNSUPPORTED]: "Este navegador no admite notificaciones push.",
+  [PUSH_STATES.CHECKING]: "Comprobando el estado de las notificaciones…",
   [PUSH_STATES.DEFAULT]: "Activa las notificaciones para enterarte de nuevas reseñas.",
   [PUSH_STATES.GRANTED_UNSUBSCRIBED]: "Permiso concedido. Falta crear la suscripción.",
-  [PUSH_STATES.SUBSCRIBING]: "Creando y registrando la suscripción…",
+  [PUSH_STATES.SUBSCRIBING]: "Creando la suscripción Push…",
+  [PUSH_STATES.PENDING_REGISTRATION]: "Suscripción creada. Registrándola en el backend…",
   [PUSH_STATES.ACTIVE]: "Las notificaciones están activas en esta instalación.",
   [PUSH_STATES.DENIED]: "Rechazaste el permiso de notificaciones. Puedes seguir usando la app.",
 });
+
+const UNCONFIRMED_MESSAGE =
+  "Esta instalación tiene una suscripción que el backend no ha confirmado. " +
+  "Presiona «Activar notificaciones» para registrarla.";
+const LOOKUP_FAILED_MESSAGE =
+  "No fue posible confirmar la suscripción con el backend. Vuelve a intentar.";
 
 // The VAPID public key travels as URL-safe base64; PushManager.subscribe
 // needs it as the raw bytes of the application server key. `atob` is a
@@ -41,7 +51,11 @@ function defaultIsSupported() {
 
 export function createPushController({
   api,
+  // Resolves to an active registration; needed to create a subscription.
   getServiceWorkerRegistration,
+  // Resolves to the current registration or null without waiting for one to
+  // activate, so reading or removing a subscription never hangs logout.
+  getExistingServiceWorkerRegistration = getServiceWorkerRegistration,
   isSupported = defaultIsSupported,
   getPermission = () => Notification.permission,
   requestPermission = () => Notification.requestPermission(),
@@ -50,11 +64,20 @@ export function createPushController({
   let state;
 
   function transition(status, details = {}) {
-    state = Object.freeze({ status, message: MESSAGES[status], ...details });
+    state = Object.freeze({ status, message: MESSAGES[status], busy: false, ...details });
     onStateChange(state);
     return state;
   }
 
+  async function currentSubscription() {
+    const registration = await getExistingServiceWorkerRegistration();
+    return registration ? registration.pushManager.getSubscription() : null;
+  }
+
+  // A subscription in the browser is not proof that the backend knows about
+  // it (the registration may have failed, or it may belong to another
+  // account that used this installation), so ACTIVE is only reported after
+  // the backend confirms it for the current session.
   async function refresh() {
     if (!isSupported()) {
       return transition(PUSH_STATES.UNSUPPORTED);
@@ -66,16 +89,27 @@ export function createPushController({
     if (permission === "default") {
       return transition(PUSH_STATES.DEFAULT);
     }
-    const registration = await getServiceWorkerRegistration();
-    const subscription = registration && (await registration.pushManager.getSubscription());
-    return transition(subscription ? PUSH_STATES.ACTIVE : PUSH_STATES.GRANTED_UNSUBSCRIBED);
+    transition(PUSH_STATES.CHECKING, { busy: true });
+    try {
+      const subscription = await currentSubscription();
+      if (!subscription) {
+        return transition(PUSH_STATES.GRANTED_UNSUBSCRIBED);
+      }
+      const { active } = await api.lookupPushSubscription(subscription.endpoint);
+      return active
+        ? transition(PUSH_STATES.ACTIVE)
+        : transition(PUSH_STATES.PENDING_REGISTRATION, { message: UNCONFIRMED_MESSAGE });
+    } catch {
+      return transition(PUSH_STATES.ERROR, { message: LOOKUP_FAILED_MESSAGE });
+    }
   }
 
   async function subscribeAndRegister() {
-    transition(PUSH_STATES.SUBSCRIBING);
+    transition(PUSH_STATES.SUBSCRIBING, { busy: true });
+    let subscription;
     try {
       const registration = await getServiceWorkerRegistration();
-      let subscription = await registration.pushManager.getSubscription();
+      subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
         const { public_key: publicKey } = await api.pushPublicKey();
         subscription = await registration.pushManager.subscribe({
@@ -83,13 +117,23 @@ export function createPushController({
           applicationServerKey: urlBase64ToUint8Array(publicKey),
         });
       }
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? `No fue posible crear la suscripción: ${error.message}`
+          : "No fue posible crear la suscripción. Vuelve a intentar.";
+      return transition(PUSH_STATES.ERROR, { message });
+    }
+
+    transition(PUSH_STATES.PENDING_REGISTRATION, { busy: true });
+    try {
       await api.registerPushSubscription(subscription.toJSON());
       return transition(PUSH_STATES.ACTIVE);
     } catch (error) {
       const message =
         error instanceof ApiError
           ? `No fue posible registrar la suscripción: ${error.message}`
-          : "No fue posible activar las notificaciones. Vuelve a intentar.";
+          : "No fue posible registrar la suscripción. Vuelve a intentar.";
       return transition(PUSH_STATES.ERROR, { message });
     }
   }
@@ -117,8 +161,7 @@ export function createPushController({
     if (!isSupported()) {
       return;
     }
-    const registration = await getServiceWorkerRegistration();
-    const subscription = registration && (await registration.pushManager.getSubscription());
+    const subscription = await currentSubscription();
     if (!subscription) {
       return;
     }
@@ -131,6 +174,22 @@ export function createPushController({
     await subscription.unsubscribe();
   }
 
+  // Used when the backend reports there is no session (it expired or was
+  // revoked) and the backend row can no longer be deleted. Unsubscribing
+  // makes the push service answer 404/410 on the next delivery, which in
+  // turn makes the backend delete the orphaned row.
+  async function discardInstallationSubscription() {
+    if (!isSupported()) {
+      return;
+    }
+    try {
+      const subscription = await currentSubscription();
+      await subscription?.unsubscribe();
+    } catch {
+      // Nothing else to do: without a session the backend cannot be told.
+    }
+  }
+
   return Object.freeze({
     get state() {
       return state;
@@ -138,5 +197,6 @@ export function createPushController({
     refresh,
     enable,
     disableForLogout,
+    discardInstallationSubscription,
   });
 }

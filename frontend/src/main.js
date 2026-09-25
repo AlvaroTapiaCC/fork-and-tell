@@ -237,7 +237,7 @@ function renderPush(state) {
         : "neutral";
   showStatus(pushStatus, state.message, kind);
   enablePushButton.hidden = state.status === PUSH_STATES.UNSUPPORTED;
-  enablePushButton.disabled = state.status === PUSH_STATES.SUBSCRIBING;
+  enablePushButton.disabled = state.busy;
 }
 
 function updateConnectivity() {
@@ -341,6 +341,9 @@ function renderAuth(state) {
     // reports the session as gone) must never leave protected content
     // reachable offline for whoever opens the app next.
     offlineFeed.clear();
+    // Without a session the backend row can't be deleted, but this
+    // installation must stop receiving the previous account's notifications.
+    pushController.discardInstallationSubscription();
     feed.reset();
     showFeedView();
   } else if (state.status === AUTH_STATES.UNAVAILABLE) {
@@ -370,6 +373,8 @@ const pushController = createPushController({
   api,
   getServiceWorkerRegistration: () =>
     "serviceWorker" in navigator ? navigator.serviceWorker.ready : Promise.resolve(null),
+  getExistingServiceWorkerRegistration: async () =>
+    "serviceWorker" in navigator ? ((await navigator.serviceWorker.getRegistration()) ?? null) : null,
   onStateChange: renderPush,
 });
 auth = createAuthController({ api, onStateChange: renderAuth });
@@ -439,13 +444,50 @@ window.addEventListener("popstate", () => {
   }
 });
 
-window.addEventListener("online", updateConnectivity);
+// Coming back online does not prove the session is still valid: it may have
+// expired or been revoked while offline. Protected operations stay disabled
+// (the authenticated cards are hidden while auth is loading) until the
+// backend confirms the session again.
+window.addEventListener("online", () => {
+  updateConnectivity();
+  if (auth.state.status === AUTH_STATES.LOADING) {
+    return;
+  }
+  pendingReviewId = parseReviewIdFromPath(window.location.pathname);
+  auth.restoreSession();
+});
 window.addEventListener("offline", updateConnectivity);
+
+// The service worker asks an already open window to show a review when its
+// notification is selected, instead of reloading it with navigate().
+function openReviewFromNotification(url) {
+  const reviewId = parseReviewIdFromPath(new URL(url, window.location.origin).pathname);
+  if (!reviewId) {
+    return;
+  }
+  if (auth.state.status === AUTH_STATES.AUTHENTICATED) {
+    navigateToReview(reviewId);
+    return;
+  }
+  // Shown once the session is confirmed (see showAuthenticatedFeed).
+  pendingReviewId = reviewId;
+  history.replaceState({}, "", `/reviews/${reviewId}`);
+}
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) {
     return;
   }
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data?.type === "OPEN_REVIEW" && typeof event.data.url === "string") {
+      openReviewFromNotification(event.data.url);
+    }
+  });
+
+  // On the very first visit clients.claim() also fires controllerchange;
+  // that is not an update, so only a page that already had a controller
+  // reloads.
+  const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.register("/sw.js").then((registration) => {
     registration.addEventListener("updatefound", () => {
       const installingWorker = registration.installing;
@@ -465,7 +507,7 @@ function registerServiceWorker() {
 
   let hasReloadedForUpdate = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hasReloadedForUpdate) {
+    if (!hadController || hasReloadedForUpdate) {
       return;
     }
     hasReloadedForUpdate = true;

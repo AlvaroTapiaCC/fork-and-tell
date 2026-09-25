@@ -49,10 +49,22 @@ async function clearStores(database) {
 export function createOfflineFeedStore({
   isSupported = typeof indexedDB !== "undefined",
 } = {}) {
+  // Object URLs keep their blob alive until revoked; the previous snapshot's
+  // URLs are released whenever a new one is read or the copy is cleared.
+  let photoObjectUrls = [];
+
+  function revokePhotoUrls() {
+    for (const url of photoObjectUrls) {
+      URL.revokeObjectURL(url);
+    }
+    photoObjectUrls = [];
+  }
+
   async function getSnapshot() {
     if (!isSupported) {
       return null;
     }
+    revokePhotoUrls();
     const database = await openDatabase();
     const snapshot = await requestToPromise(
       database.transaction(SNAPSHOT_STORE).objectStore(SNAPSHOT_STORE).get(SNAPSHOT_KEY),
@@ -66,9 +78,13 @@ export function createOfflineFeedStore({
       const photoRecord = await requestToPromise(
         database.transaction(PHOTO_STORE).objectStore(PHOTO_STORE).get(item.review.photo.id),
       );
-      items.push(
-        photoRecord ? { ...item, offlinePhotoUrl: URL.createObjectURL(photoRecord.blob) } : item,
-      );
+      if (photoRecord) {
+        const offlinePhotoUrl = URL.createObjectURL(photoRecord.blob);
+        photoObjectUrls.push(offlinePhotoUrl);
+        items.push({ ...item, offlinePhotoUrl });
+      } else {
+        items.push(item);
+      }
     }
 
     return {
@@ -115,6 +131,7 @@ export function createOfflineFeedStore({
     if (!isSupported) {
       return;
     }
+    revokePhotoUrls();
     const database = await openDatabase();
     await clearStores(database);
   }

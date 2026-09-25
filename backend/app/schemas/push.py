@@ -15,5 +15,13 @@ class PushSubscriptionDeleteRequest(BaseModel):
     endpoint: str = Field(min_length=1, max_length=1024)
 
 
+class PushSubscriptionLookupRequest(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=1024)
+
+
+class PushSubscriptionStatusResponse(BaseModel):
+    active: bool
+
+
 class VapidPublicKeyResponse(BaseModel):
     public_key: str

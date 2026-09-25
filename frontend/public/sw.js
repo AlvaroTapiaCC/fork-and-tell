@@ -1,6 +1,6 @@
 // Bump this on every deploy that changes cached assets. activate() uses it
 // to drop caches from older versions.
-const CACHE_VERSION = "app-shell-v3";
+const CACHE_VERSION = "app-shell-v4";
 const APP_SHELL_URLS = [
   "/",
   "/index.html",
@@ -94,38 +94,58 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-self.addEventListener("push", (event) => {
+function parsePushPayload(event) {
   if (!event.data) {
-    return;
+    return null;
   }
-  const payload = event.data.json();
-  event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      data: { url: payload.url },
-    }),
-  );
+  try {
+    return event.data.json();
+  } catch {
+    return null;
+  }
+}
+
+self.addEventListener("push", (event) => {
+  const payload = parsePushPayload(event);
+  // A push with userVisibleOnly must always show something; a payload that
+  // can't be read still gets a generic notification pointing at the feed.
+  const title = payload?.title ?? "Fork & Tell";
+  const options = {
+    body: payload?.body ?? "Hay actividad nueva.",
+    icon: "/icons/icon-192.png",
+    data: { url: payload?.url ?? "/" },
+  };
+  if (payload?.reviewId) {
+    // The same review never stacks two notifications on the device.
+    options.tag = `review-${payload.reviewId}`;
+  }
+  event.waitUntil(self.registration.showNotification(title, options));
 });
+
+// Only same-origin paths inside the app are opened, so a crafted payload
+// can't turn a notification into a link to another site.
+function resolveAppUrl(url) {
+  const resolved = new URL(url ?? "/", self.registration.scope);
+  return resolved.href.startsWith(self.registration.scope) ? resolved.href : self.registration.scope;
+}
+
+async function openFromNotification(targetUrl) {
+  const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const existingClient = clients.find((client) => client.url.startsWith(self.registration.scope));
+  if (!existingClient) {
+    return self.clients.openWindow(targetUrl);
+  }
+  // The page moves to the review itself (see main.js). postMessage works
+  // for uncontrolled windows too, unlike WindowClient.navigate().
+  existingClient.postMessage({ type: "OPEN_REVIEW", url: targetUrl });
+  try {
+    return await existingClient.focus();
+  } catch {
+    return self.clients.openWindow(targetUrl);
+  }
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url;
-  if (!targetUrl) {
-    return;
-  }
-
-  event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clients) => {
-        const existingClient = clients.find((client) => {
-          const clientPath = new URL(client.url).pathname;
-          return clientPath === "/" || clientPath.startsWith("/reviews/");
-        });
-        if (existingClient) {
-          return existingClient.focus().then((focused) => focused.navigate(targetUrl));
-        }
-        return self.clients.openWindow(targetUrl);
-      }),
-  );
+  event.waitUntil(openFromNotification(resolveAppUrl(event.notification.data?.url)));
 });

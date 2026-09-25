@@ -137,9 +137,9 @@ recibida con la app receptora cerrada, y del click abriendo la reseña.
 
 | Responsable | Qué hace |
 | --- | --- |
-| Frontend (`src/push.js`) | Botón explícito → revisa `Notification.permission` → pide permiso solo si está en `default` → crea la suscripción con `PushManager.subscribe()` usando la clave VAPID pública → la registra en el backend. En logout, elimina la suscripción en el backend y desuscribe el navegador. |
-| Service worker (`public/sw.js`) | Escucha `push` y muestra la notificación con `showNotification()`; escucha `notificationclick`, enfoca una ventana existente o abre una nueva hacia la reseña. |
-| Backend (`app/api/push.py`, `app/services/push.py`) | Persiste la suscripción (idempotente por `endpoint`), expone la clave pública VAPID, y tras crear una reseña notifica a todas las suscripciones activas excepto la del autor usando `pywebpush`. Una suscripción que responde `404`/`410` se elimina. |
+| Frontend (`src/push.js`) | Botón explícito → revisa `Notification.permission` → pide permiso solo si está en `default` → crea la suscripción con `PushManager.subscribe()` usando la clave VAPID pública → la registra en el backend. Estados: no soportado, comprobando, permiso sin solicitar, permiso concedido sin suscripción, creando suscripción, suscripción pendiente de confirmación, activa (confirmada por el backend), rechazado y error reintentable. Al abrir la app solo muestra "activa" si el backend confirma la suscripción para el usuario actual (`/lookup`). En logout, elimina la suscripción en el backend y desuscribe el navegador; si el backend informa que la sesión ya no existe, solo desuscribe el navegador. |
+| Service worker (`public/sw.js`) | Escucha `push` y muestra la notificación con `showNotification()` (con `tag` por reseña y un payload de respaldo si no se puede leer). En `notificationclick`, si hay una ventana de la app la enfoca y le envía un `postMessage` para que muestre la reseña; si no, abre una ventana nueva en `/reviews/{id}`. |
+| Backend (`app/api/push.py`, `app/services/push.py`) | Persiste la suscripción (idempotente por `endpoint`), expone la clave pública VAPID, y tras crear una reseña notifica a todas las suscripciones activas excepto la del autor usando `pywebpush`, con `TTL` de 12 h (para que el push service no descarte el mensaje si el dispositivo está inactivo) y timeout de 10 s por envío. Una suscripción que responde `404`/`410` se elimina; los errores transitorios solo se registran en el log. |
 
 ## 9. Endpoints implementados en esta entrega
 
@@ -151,6 +151,10 @@ Contrato completo en `/docs` (OpenAPI). Resumen sin datos sensibles:
   también dispara el envío de Web Push).
 * `GET /api/v1/push/public-key` → `{ "public_key": "..." }`.
 * `POST /api/v1/push/subscriptions` — body `{ "endpoint": "...", "keys": { "p256dh": "...", "auth": "..." } }`, `204 No Content`. Idempotente por `endpoint`.
+* `POST /api/v1/push/subscriptions/lookup` — body `{ "endpoint": "..." }` →
+  `{ "active": true | false }`. Indica si esa suscripción está registrada para
+  el usuario de la sesión. Es `POST` para que el endpoint (dato sensible) no
+  viaje en la URL.
 * `DELETE /api/v1/push/subscriptions` — body `{ "endpoint": "..." }`, `204 No Content`.
 
 ## 10. Resultado de las pruebas
@@ -158,19 +162,18 @@ Contrato completo en `/docs` (OpenAPI). Resumen sin datos sensibles:
 Ejecutado durante el desarrollo de esta entrega:
 
 ```console
-cd backend && uv run pytest -m "not integration"
-# 86 passed
+docker compose --profile test up --build --abort-on-container-exit --exit-code-from backend-tests test-db backend-tests
+# 104 passed (incluye integración con PostgreSQL)
 
 cd frontend && npm test
-# 46 passed
+# 50 passed
 
 cd frontend && npm run build
 # build de producción sin errores; manifest, sw.js e íconos quedan en dist/
 ```
 
-`test_integration.py` (requiere PostgreSQL real) y la verificación manual en
-Android quedan pendientes de ejecutar en el entorno del equipo — ver sección
-11.
+La verificación manual en Android queda pendiente de ejecutar en el entorno
+del equipo (ver sección 11).
 
 TODO: pegar aquí el resultado real de `docker compose --profile test up ...`
 y de los 13 escenarios de verificación mínima del enunciado.
