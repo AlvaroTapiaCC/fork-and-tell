@@ -486,6 +486,9 @@ function syncConnectivity() {
     return;
   }
   lastKnownOnline = isOnline;
+  // Keeps the "Estado de la API" card from showing a result from before the
+  // connection changed.
+  checkApi();
   if (isOnline) {
     reverifyAfterReconnect();
   } else {

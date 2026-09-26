@@ -1,6 +1,6 @@
 // Bump this on every deploy that changes cached assets. activate() uses it
 // to drop caches from older versions.
-const CACHE_VERSION = "app-shell-v7";
+const CACHE_VERSION = "app-shell-v8";
 const APP_SHELL_URLS = [
   "/",
   "/index.html",
