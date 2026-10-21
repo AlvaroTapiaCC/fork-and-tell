@@ -9,8 +9,7 @@ export const AUTH_STATES = Object.freeze({
 
 const MESSAGES = Object.freeze({
   checking: "Comprobando si existe una sesión vigente…",
-  anonymous:
-    "No hay una sesión activa. El navegador administrará la cookie HttpOnly al iniciar sesión.",
+  anonymous: "No hay una sesión activa.",
   authenticated: "La sesión fue verificada por el backend.",
   invalidCredentials: "El correo o la contraseña no son válidos.",
   loginAccepted: "Credenciales aceptadas. Verificando la sesión creada…",

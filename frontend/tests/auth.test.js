@@ -9,7 +9,7 @@ const session = Object.freeze({
     id: "00000000-0000-4000-8000-000000000001",
     email: "demo@example.com",
     handle: "@demo",
-    name: "Demo Foodie",
+    name: "Demo Fork & Tell",
   },
   expires_at: "2030-01-01T00:00:00Z",
 });

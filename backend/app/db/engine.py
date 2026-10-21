@@ -19,7 +19,7 @@ def database_url(config: Settings) -> str | URL:
 def create_database_engine(
     config: Settings,
     *,
-    application_name: str = "foodie-api",
+    application_name: str = "fork-and-tell-api",
     pool_size: int | None = None,
     max_overflow: int | None = None,
 ) -> Engine:

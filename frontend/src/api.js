@@ -73,11 +73,41 @@ export function createApiClient(fetchImplementation = globalThis.fetch) {
     return payload;
   }
 
+  async function fetchPhotoBlob(url, { signal } = {}) {
+    let response;
+    try {
+      response = await fetchImplementation(url, { credentials: "include", signal });
+    } catch (cause) {
+      throw new ApiError("No fue posible conectar con el backend.", {
+        kind: "network",
+        cause,
+      });
+    }
+    if (!response.ok) {
+      throw new ApiError(`HTTP ${response.status}`, {
+        kind: "http",
+        status: response.status,
+      });
+    }
+    return response.blob();
+  }
+
   return Object.freeze({
     health: () => request("/healthz"),
     session: () => request("/api/v1/auth/session"),
-    restaurants: ({ limit = 20, offset = 0, signal } = {}) =>
-      request(`/api/v1/restaurants?limit=${limit}&offset=${offset}`, { signal }),
+    // La colección responde { items, next_cursor } y se recorre por cursor
+    // opaco: `offset` repite y salta filas mientras otras personas crean
+    // restaurantes. `q` la acota a un término del nombre.
+    restaurants: ({ limit = 20, cursor, q, signal } = {}) => {
+      const parameters = new URLSearchParams({ limit: String(limit) });
+      if (q) {
+        parameters.set("q", q);
+      }
+      if (cursor) {
+        parameters.set("cursor", cursor);
+      }
+      return request(`/api/v1/restaurants?${parameters}`, { signal });
+    },
     login: (credentials) =>
       request("/api/v1/auth/login", {
         method: "POST",
@@ -85,5 +115,28 @@ export function createApiClient(fetchImplementation = globalThis.fetch) {
         body: JSON.stringify(credentials),
       }),
     logout: () => request("/api/v1/auth/logout", { method: "POST" }),
+    feed: ({ cursor, limit = 20, signal } = {}) => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (cursor) {
+        params.set("cursor", cursor);
+      }
+      return request(`/api/v1/feed?${params.toString()}`, { signal });
+    },
+    review: (reviewId, { signal } = {}) => request(`/api/v1/reviews/${reviewId}`, { signal }),
+    createReview: (formData) => request("/api/v1/reviews", { method: "POST", body: formData }),
+    fetchPhotoBlob,
+    pushPublicKey: () => request("/api/v1/push/public-key"),
+    registerPushSubscription: (subscription) =>
+      request("/api/v1/push/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription),
+      }),
+    deletePushSubscription: (endpoint) =>
+      request("/api/v1/push/subscriptions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint }),
+      }),
   });
 }

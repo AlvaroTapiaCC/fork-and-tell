@@ -36,12 +36,12 @@ button {
   border: 0;
   border-radius: 0.65rem;
   color: white;
-  background: #285b3b;
+  background: #236a4c;
   cursor: pointer;
 }
 
 button:hover {
-  background: #1e472d;
+  background: #1c563e;
 }
 
 button:focus-visible,
@@ -79,12 +79,6 @@ code {
   line-height: 0.95;
 }
 
-.hero > p:last-child {
-  max-width: 38rem;
-  font-size: 1.1rem;
-  line-height: 1.65;
-}
-
 .eyebrow,
 .step {
   margin: 0;
@@ -104,6 +98,12 @@ code {
   border-radius: 1rem;
   background: rgb(255 255 255 / 78%);
   box-shadow: 0 1rem 3rem rgb(30 52 37 / 8%);
+}
+
+/* Grid items default to min-width: auto, so a wide child (like a photo)
+   would stretch the whole card past the viewport instead of shrinking. */
+.card > * {
+  min-width: 0;
 }
 
 .card h2 {
@@ -189,7 +189,7 @@ form button {
 .cuisine-list li {
   padding: 0.3rem 0.55rem;
   border-radius: 999px;
-  color: #285b3b;
+  color: #236a4c;
   background: #dcebdd;
   font-size: 0.8rem;
   font-weight: 700;
@@ -244,6 +244,10 @@ input {
   background: #e8ece5;
 }
 
+.status:empty {
+  display: none;
+}
+
 .status[data-kind="success"] {
   color: #174b2b;
   background: #dcebdd;
@@ -252,6 +256,103 @@ input {
 .status[data-kind="error"] {
   color: #7c271d;
   background: #f6dfda;
+}
+
+.connectivity-status {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.connectivity-status[data-kind="success"] {
+  color: #174b2b;
+}
+
+.connectivity-status[data-kind="error"] {
+  color: #7c271d;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #abb7a9;
+  border-radius: 0.55rem;
+  color: inherit;
+  background: white;
+  resize: vertical;
+}
+
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #abb7a9;
+  border-radius: 0.55rem;
+  color: inherit;
+  background: white;
+  font: inherit;
+}
+
+.feed-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-item {
+  padding: 1rem;
+  border: 1px solid #d7ddd2;
+  border-radius: 0.8rem;
+  background: #f8faf6;
+}
+
+.review-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-card img {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  height: auto;
+  margin: 0.6rem 0;
+  border-radius: 0.6rem;
+  object-fit: cover;
+}
+
+.feed-item img {
+  max-width: 20rem;
+}
+
+.review-card .photo-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 20rem;
+  height: 8rem;
+  margin: 0.6rem 0;
+  border-radius: 0.6rem;
+  background: #e8ece5;
+  color: #536057;
+  font-size: 0.85rem;
+}
+
+.review-card h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.review-card .review-meta {
+  margin: 0.2rem 0 0;
+  color: #68736b;
+  font-size: 0.8rem;
 }
 
 footer {

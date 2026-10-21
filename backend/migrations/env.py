@@ -26,7 +26,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     connectable = create_database_engine(
         settings,
-        application_name="foodie-migrations",
+        application_name="fork-and-tell-migrations",
         pool_size=1,
         max_overflow=0,
     )

@@ -2,11 +2,11 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: foodie
-      POSTGRES_USER: foodie
-      POSTGRES_PASSWORD: foodie
+      POSTGRES_DB: fork_and_tell
+      POSTGRES_USER: fork_and_tell
+      POSTGRES_PASSWORD: fork_and_tell
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U foodie -d foodie"]
+      test: ["CMD-SHELL", "pg_isready -U fork_and_tell -d fork_and_tell"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -18,7 +18,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://foodie:foodie@db:5432/foodie
+      DATABASE_URL: postgresql+psycopg://fork_and_tell:fork_and_tell@db:5432/fork_and_tell
       JWT_SECRET: ${JWT_SECRET:-development-only-change-me-change-me}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
@@ -28,18 +28,16 @@ services:
       MEDIA_MAX_UPLOAD_BYTES: ${MEDIA_MAX_UPLOAD_BYTES:-10485760}
       MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
       MEDIA_S3_REGION: ${MEDIA_S3_REGION:-}
-      MEDIA_S3_PREFIX: ${MEDIA_S3_PREFIX:-foodie}
+      MEDIA_S3_PREFIX: ${MEDIA_S3_PREFIX:-fork-and-tell}
       MEDIA_PRESIGNED_URL_EXPIRATION_SECONDS: ${MEDIA_PRESIGNED_URL_EXPIRATION_SECONDS:-300}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:example@example.com}
     ports: ["8000:8000"]
     volumes:
       - media-data:/data/media
   frontend:
     build: ./frontend
-    environment:
-      VITE_API_PROXY_TARGET: http://backend:8000
-    volumes:
-      - ./frontend:/app
-      - frontend-node-modules:/app/node_modules
   gateway:
     build: ./gateway
     depends_on:
@@ -56,11 +54,11 @@ services:
     profiles: ["test"]
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: foodie_test
-      POSTGRES_USER: foodie
-      POSTGRES_PASSWORD: foodie
+      POSTGRES_DB: fork_and_tell_test
+      POSTGRES_USER: fork_and_tell
+      POSTGRES_PASSWORD: fork_and_tell
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U foodie -d foodie_test"]
+      test: ["CMD-SHELL", "pg_isready -U fork_and_tell -d fork_and_tell_test"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -73,14 +71,13 @@ services:
       test-db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://foodie:foodie@test-db:5432/foodie_test
-      TEST_DATABASE_URL: postgresql+psycopg://foodie:foodie@test-db:5432/foodie_test
+      DATABASE_URL: postgresql+psycopg://fork_and_tell:fork_and_tell@test-db:5432/fork_and_tell_test
+      TEST_DATABASE_URL: postgresql+psycopg://fork_and_tell:fork_and_tell@test-db:5432/fork_and_tell_test
       JWT_SECRET: test-only-secret-do-not-use-in-production
       SEED_DEMO_DATA: "true"
       MEDIA_STORAGE_BACKEND: local
-      MEDIA_LOCAL_PATH: /tmp/foodie-test-media
+      MEDIA_LOCAL_PATH: /tmp/fork-and-tell-test-media
     entrypoint: ["/bin/sh", "/app/test-entrypoint.sh"]
 volumes:
   postgres-data:
-  frontend-node-modules:
   media-data:
