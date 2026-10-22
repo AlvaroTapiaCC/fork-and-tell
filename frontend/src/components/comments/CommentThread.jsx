@@ -1,0 +1,200 @@
+import { Alert, Box, Button, Chip, Divider, Link, Stack, TextField, Typography } from "@mui/material";
+import { useFormik } from "formik";
+import { useCallback, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import * as Yup from "yup";
+
+import { useApiRequest } from "../../hooks/useApiRequest.js";
+import { LIST_STATUS, useCursorList } from "../../hooks/useCursorList.js";
+import { useOnlineStatus } from "../../hooks/useOnlineStatus.js";
+import { api } from "../../services/apiClient.js";
+import { errorMessage, formatHandle, formatRelativeTime } from "../../utils/format.js";
+import { textFieldProps } from "../../utils/formik.js";
+import LoadMoreButton from "../common/LoadMoreButton.jsx";
+import { ErrorState, LoadingState } from "../common/StateView.jsx";
+import UserAvatar from "../users/UserAvatar.jsx";
+
+const commentSchema = Yup.object({
+  text: Yup.string().trim().required("Escribe un comentario.").max(1000, "Máximo 1000 caracteres."),
+});
+
+function Comment({ comment, onReply }) {
+  return (
+    <Stack direction="row" spacing={1.5} component="article">
+      <UserAvatar user={comment.author} size={32} />
+      <Box sx={{ flexGrow: 1 }}>
+        <Typography variant="body2">
+          <Link component={RouterLink} to={`/users/${comment.author.handle}`} color="inherit" fontWeight={500}>
+            {formatHandle(comment.author.handle)}
+          </Link>{" "}
+          {comment.text}
+        </Typography>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <Typography variant="caption" color="text.secondary" component="time" dateTime={comment.created_at}>
+            {formatRelativeTime(comment.created_at)}
+          </Typography>
+          {onReply ? (
+            <Button size="small" onClick={() => onReply(comment)} sx={{ minWidth: 0 }}>
+              Responder
+            </Button>
+          ) : null}
+        </Stack>
+      </Box>
+    </Stack>
+  );
+}
+
+// Second level of the thread: the first replies arrive with the comment, and
+// the rest are requested only if the user asks for them.
+function Replies({ thread, onReply }) {
+  const [extraReplies, setExtraReplies] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(null);
+  const replies = [...thread.replies, ...extraReplies];
+  const hiddenCount = thread.reply_count - replies.length;
+
+  async function loadMoreReplies() {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      // The first page repeats the replies that came embedded; skip those.
+      const page = await api.comments.replies(thread.comment.id, { cursor: nextCursor });
+      const knownIds = new Set(replies.map((reply) => reply.id));
+      setExtraReplies((current) => [...current, ...page.items.filter((reply) => !knownIds.has(reply.id))]);
+      setNextCursor(page.next_cursor);
+    } catch (error) {
+      setLoadError(error);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  if (replies.length === 0) {
+    return null;
+  }
+  return (
+    <Stack spacing={1.5} sx={{ pl: 5.5 }}>
+      {replies.map((reply) => (
+        <Comment key={reply.id} comment={reply} onReply={onReply ? () => onReply(thread.comment) : null} />
+      ))}
+      {loadError ? <Alert severity="error">{errorMessage(loadError)}</Alert> : null}
+      {hiddenCount > 0 ? (
+        <Button size="small" onClick={loadMoreReplies} disabled={isLoading} sx={{ alignSelf: "flex-start" }}>
+          {isLoading ? "Cargando…" : `Ver ${hiddenCount} respuestas más`}
+        </Button>
+      ) : null}
+    </Stack>
+  );
+}
+
+function CommentForm({ photoId, replyingTo, onCancelReply, onPublished }) {
+  const isOnline = useOnlineStatus();
+  const formik = useFormik({
+    initialValues: { text: "" },
+    validationSchema: commentSchema,
+    onSubmit: async (values, { resetForm, setStatus }) => {
+      setStatus(null);
+      try {
+        await api.comments.create(photoId, { text: values.text.trim(), parent_id: replyingTo?.id ?? null });
+        resetForm();
+        onPublished();
+      } catch (error) {
+        setStatus(errorMessage(error, "No fue posible publicar el comentario."));
+      }
+    },
+  });
+
+  return (
+    <Stack component="form" spacing={1} noValidate onSubmit={formik.handleSubmit}>
+      {replyingTo ? (
+        <Chip
+          label={`Respondiendo a ${formatHandle(replyingTo.author.handle)}`}
+          onDelete={onCancelReply}
+          size="small"
+          sx={{ alignSelf: "flex-start" }}
+        />
+      ) : null}
+      {formik.status ? <Alert severity="error">{formik.status}</Alert> : null}
+      <TextField
+        label={replyingTo ? "Tu respuesta" : "Escribe un comentario"}
+        multiline
+        minRows={2}
+        {...textFieldProps(formik, "text")}
+      />
+      <Button
+        type="submit"
+        variant="contained"
+        disabled={formik.isSubmitting || !isOnline}
+        sx={{ alignSelf: "flex-end" }}
+      >
+        {formik.isSubmitting ? "Publicando…" : "Publicar"}
+      </Button>
+    </Stack>
+  );
+}
+
+// Two-level conversation about a public photo (épica 17).
+export default function CommentThread({ photoId }) {
+  const [replyingTo, setReplyingTo] = useState(null);
+  // Only a public photo accepts comments; its own visibility decides, not the
+  // visibility of a review written about it.
+  const photo = useApiRequest((signal) => api.activity.photo(photoId, { signal }), [photoId]);
+  const canComment = photo.data?.visibility === "public";
+  const fetchPage = useCallback(
+    ({ cursor, signal }) => api.comments.list(photoId, { cursor }, { signal }),
+    [photoId],
+  );
+  const threads = useCursorList(fetchPage, [photoId]);
+
+  function handlePublished() {
+    setReplyingTo(null);
+    threads.reload();
+  }
+
+  let threadList;
+  if (threads.status === LIST_STATUS.LOADING) {
+    threadList = <LoadingState label="Cargando comentarios…" />;
+  } else if (threads.status === LIST_STATUS.ERROR) {
+    threadList = <ErrorState error={threads.error} onRetry={threads.reload} />;
+  } else if (threads.items.length === 0) {
+    threadList = (
+      <Typography variant="body2" color="text.secondary">
+        Aún no hay comentarios. ¡Inicia la conversación!
+      </Typography>
+    );
+  } else {
+    threadList = (
+      <Stack spacing={2} divider={<Divider flexItem />}>
+        {threads.items.map((thread) => (
+          <Stack key={thread.comment.id} spacing={1.5}>
+            <Comment comment={thread.comment} onReply={canComment ? setReplyingTo : null} />
+            <Replies thread={thread} onReply={canComment ? setReplyingTo : null} />
+          </Stack>
+        ))}
+        <LoadMoreButton list={threads} />
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack component="section" spacing={2} aria-label="Comentarios">
+      <Typography variant="subtitle1" component="h2">
+        Comentarios
+      </Typography>
+      <Box aria-live="polite">{threadList}</Box>
+      {canComment ? (
+        <CommentForm
+          photoId={photoId}
+          replyingTo={replyingTo}
+          onCancelReply={() => setReplyingTo(null)}
+          onPublished={handlePublished}
+        />
+      ) : photo.data ? (
+        <Typography variant="caption" color="text.secondary">
+          Solo las fotos públicas admiten comentarios.
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+}

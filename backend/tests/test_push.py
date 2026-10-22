@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -9,10 +10,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import StaticPool
 
 from app.api.dependencies import get_current_session
-from app.db.schema import metadata, push_subscriptions
+from app.db.schema import metadata, photos, push_subscriptions
 from app.main import app
 from app.services import push as push_service
 from app.services.auth import AuthenticatedSession
+from app.services.notifications import ActivityNotification
 
 
 def sample_session(user_id=None) -> AuthenticatedSession:
@@ -180,36 +182,72 @@ def _insert_subscription(engine, *, user_id, endpoint):
         )
 
 
-def test_notify_new_review_skips_author_and_ignores_when_unconfigured(monkeypatch):
+def _activity(*, type="visit", id=None, restaurant_id=None, recipients=()):
+    return ActivityNotification(
+        type=type,
+        id=id or uuid4(),
+        author_id=uuid4(),
+        restaurant_id=restaurant_id or uuid4(),
+        recipients=tuple(recipients),
+    )
+
+
+def _configure_vapid(monkeypatch):
+    monkeypatch.setattr(push_service.settings, "vapid_private_key", "test-private-key")
+    monkeypatch.setattr(push_service.settings, "vapid_public_key", "test-public-key")
+
+
+def test_activity_notification_is_ignored_when_vapid_is_unconfigured(monkeypatch):
     engine = memory_engine()
     monkeypatch.setattr(push_service, "engine", engine)
-    author_id = uuid4()
-    _insert_subscription(engine, user_id=author_id, endpoint="https://push.example/author")
-
+    recipient_id = uuid4()
+    _insert_subscription(engine, user_id=recipient_id, endpoint="https://push.example/recipient")
     calls = []
-    monkeypatch.setattr(push_service, "_deliver", lambda subscription, payload: calls.append(subscription))
-
-    # No VAPID keys configured: must not touch the database or attempt delivery.
+    monkeypatch.setattr(
+        push_service, "_deliver", lambda subscription, payload: calls.append(subscription)
+    )
     monkeypatch.setattr(push_service.settings, "vapid_private_key", None)
     monkeypatch.setattr(push_service.settings, "vapid_public_key", None)
-    push_service.notify_new_review(review_id=uuid4(), dish_name="Ceviche", author_id=author_id)
+
+    push_service.send_activity_notification(_activity(recipients=[recipient_id]))
+
     assert calls == []
 
-    monkeypatch.setattr(push_service.settings, "vapid_private_key", "test-private-key")
-    monkeypatch.setattr(push_service.settings, "vapid_public_key", "test-public-key")
-    push_service.notify_new_review(review_id=uuid4(), dish_name="Ceviche", author_id=author_id)
-    assert calls == []  # only the author is subscribed
 
-
-def test_notify_new_review_delivers_to_others_and_survives_one_failure(monkeypatch):
+def test_activity_notification_reaches_only_the_resolved_recipients(monkeypatch):
     engine = memory_engine()
     monkeypatch.setattr(push_service, "engine", engine)
-    monkeypatch.setattr(push_service.settings, "vapid_private_key", "test-private-key")
-    monkeypatch.setattr(push_service.settings, "vapid_public_key", "test-public-key")
-    author_id = uuid4()
-    _insert_subscription(engine, user_id=uuid4(), endpoint="https://push.example/broken")
-    _insert_subscription(engine, user_id=uuid4(), endpoint="https://push.example/working")
+    _configure_vapid(monkeypatch)
+    recipient_id = uuid4()
+    _insert_subscription(engine, user_id=recipient_id, endpoint="https://push.example/phone")
+    _insert_subscription(engine, user_id=recipient_id, endpoint="https://push.example/laptop")
+    _insert_subscription(engine, user_id=uuid4(), endpoint="https://push.example/stranger")
+    delivered = []
+    monkeypatch.setattr(
+        push_service,
+        "_deliver",
+        lambda subscription, payload: delivered.append((subscription["endpoint"], payload)),
+    )
+    visit = _activity(type="visit", recipients=[recipient_id])
 
+    push_service.send_activity_notification(visit)
+
+    assert sorted(endpoint for endpoint, _ in delivered) == [
+        "https://push.example/laptop",
+        "https://push.example/phone",
+    ]
+    payload = json.loads(delivered[0][1])
+    assert payload["url"] == f"/visits/{visit.id}"
+    assert payload["type"] == "visit"
+
+
+def test_activity_notification_survives_one_failing_subscription(monkeypatch):
+    engine = memory_engine()
+    monkeypatch.setattr(push_service, "engine", engine)
+    _configure_vapid(monkeypatch)
+    first_id, second_id = uuid4(), uuid4()
+    _insert_subscription(engine, user_id=first_id, endpoint="https://push.example/broken")
+    _insert_subscription(engine, user_id=second_id, endpoint="https://push.example/working")
     delivered = []
 
     def fake_deliver(subscription, payload):
@@ -218,16 +256,53 @@ def test_notify_new_review_delivers_to_others_and_survives_one_failure(monkeypat
         delivered.append(subscription["endpoint"])
 
     monkeypatch.setattr(push_service, "_deliver", fake_deliver)
-    push_service.notify_new_review(review_id=uuid4(), dish_name="Ceviche", author_id=author_id)
+    push_service.send_activity_notification(_activity(recipients=[first_id, second_id]))
 
     assert delivered == ["https://push.example/working"]
+
+
+def test_photo_group_notification_opens_the_first_photo_of_the_act(monkeypatch):
+    engine = memory_engine()
+    monkeypatch.setattr(push_service, "engine", engine)
+    _configure_vapid(monkeypatch)
+    recipient_id = uuid4()
+    _insert_subscription(engine, user_id=recipient_id, endpoint="https://push.example/phone")
+    upload_group, first_photo_id = uuid4(), uuid4()
+    with engine.begin() as connection:
+        for photo_id, minute in ((first_photo_id, 0), (uuid4(), 1)):
+            connection.execute(
+                insert(photos).values(
+                    id=photo_id,
+                    author_id=uuid4(),
+                    restaurant_id=uuid4(),
+                    storage_key=f"photos/{photo_id}",
+                    content_type="image/webp",
+                    size_bytes=1,
+                    visibility="public",
+                    kind="menu",
+                    upload_group=upload_group,
+                    created_at=datetime(2026, 1, 1, 12, minute, tzinfo=UTC),
+                )
+            )
+    payloads = []
+    monkeypatch.setattr(
+        push_service, "_deliver", lambda subscription, payload: payloads.append(payload)
+    )
+
+    push_service.send_activity_notification(
+        _activity(type="photo", id=upload_group, recipients=[recipient_id])
+    )
+
+    assert json.loads(payloads[0])["url"] == f"/photos/{first_photo_id}"
 
 
 def test_deliver_removes_subscription_on_gone_status(monkeypatch):
     engine = memory_engine()
     monkeypatch.setattr(push_service, "engine", engine)
     subscription_id = uuid4()
-    _insert_subscription_with_id(engine, subscription_id, user_id=uuid4(), endpoint="https://push.example/gone")
+    _insert_subscription_with_id(
+        engine, subscription_id, user_id=uuid4(), endpoint="https://push.example/gone"
+    )
 
     class FakeResponse:
         status_code = 410
@@ -237,7 +312,12 @@ def test_deliver_removes_subscription_on_gone_status(monkeypatch):
 
     monkeypatch.setattr(push_service, "webpush", fake_webpush)
     push_service._deliver(
-        {"id": subscription_id, "endpoint": "https://push.example/gone", "p256dh": "a", "auth": "b"},
+        {
+            "id": subscription_id,
+            "endpoint": "https://push.example/gone",
+            "p256dh": "a",
+            "auth": "b",
+        },
         "{}",
     )
 

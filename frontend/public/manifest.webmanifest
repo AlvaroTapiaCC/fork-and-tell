@@ -2,15 +2,25 @@
   "id": "/",
   "name": "Fork & Tell",
   "short_name": "Fork & Tell",
-  "description": "Reseñas de platos con fotografía, feed y notificaciones.",
+  "description": "Descubre restaurantes, registra tus visitas y sigue a otras personas.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f3f5ef",
-  "theme_color": "#236A4C",
+  "background_color": "#f5fbf5",
+  "theme_color": "#005236",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",

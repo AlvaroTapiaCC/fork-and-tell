@@ -4,19 +4,20 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from pywebpush import WebPushException, webpush
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.db.retry import run_transaction_with_retry
-from app.db.schema import push_subscriptions
+from app.db.schema import photos, push_subscriptions
 from app.db.session import engine
+from app.services.notifications import ActivityNotification
 
 logger = logging.getLogger(__name__)
 
 # A push service reports a subscription as permanently gone with one of these
 # statuses; anything else (e.g. a transient 5xx) is left alone and can be
-# retried the next time a review is created.
+# retried the next time an activity is published.
 SUBSCRIPTION_GONE_STATUSES = {404, 410}
 
 
@@ -106,11 +107,41 @@ def _deliver(subscription: dict, payload: str) -> None:
             logger.warning("Push delivery failed with status %s", status_code)
 
 
-def notify_new_review(*, review_id: UUID, dish_name: str, author_id: UUID) -> None:
-    """Notify every other user with an active subscription that a review was
-    created. This must never raise: a review is already persisted by the time
-    it is called, and a delivery failure to one or all subscribers must not
-    undo that or block the response.
+ACTIVITY_TITLES = {
+    "visit": "Nueva visita",
+    "photo": "Nuevas fotos",
+    "evaluation": "Nueva evaluación",
+}
+
+
+def _activity_url(connection, notification: ActivityNotification) -> str:
+    """Route of the SPA that shows the notified activity.
+
+    A photo published as part of a group arrives with the id of the group, not
+    of a photo, so the first photo of the act stands for all of them.
+    """
+    if notification.type == "visit":
+        return f"/visits/{notification.id}"
+    if notification.type == "evaluation":
+        return f"/evaluations/{notification.id}"
+    if notification.type == "photo":
+        first_photo_id = connection.scalar(
+            select(photos.c.id)
+            .where(or_(photos.c.id == notification.id, photos.c.upload_group == notification.id))
+            .order_by(photos.c.created_at)
+            .limit(1)
+        )
+        if first_photo_id:
+            return f"/photos/{first_photo_id}"
+    return f"/restaurants/{notification.restaurant_id}"
+
+
+def send_activity_notification(notification: ActivityNotification) -> None:
+    """Deliver one notification to every subscription of the recipients that
+    the backend already resolved from the follow graph.
+
+    This must never raise: the activity is already persisted by the time it
+    is called, and a delivery failure must not undo it or block the response.
     """
     if not settings.vapid_private_key or not settings.vapid_public_key:
         return
@@ -119,13 +150,16 @@ def notify_new_review(*, review_id: UUID, dish_name: str, author_id: UUID) -> No
         with engine.connect() as connection:
             subscriptions = (
                 connection.execute(
-                    select(push_subscriptions).where(push_subscriptions.c.user_id != author_id)
+                    select(push_subscriptions).where(
+                        push_subscriptions.c.user_id.in_(notification.recipients)
+                    )
                 )
                 .mappings()
                 .all()
             )
+            url = _activity_url(connection, notification) if subscriptions else None
     except SQLAlchemyError:
-        logger.exception("Could not load push subscriptions to notify a new review")
+        logger.exception("Could not load push subscriptions to notify an activity")
         return
 
     if not subscriptions:
@@ -133,15 +167,21 @@ def notify_new_review(*, review_id: UUID, dish_name: str, author_id: UUID) -> No
 
     payload = json.dumps(
         {
-            "title": "Nueva reseña",
-            "body": f"Se publicó una reseña de {dish_name}",
-            "reviewId": str(review_id),
-            "url": f"/reviews/{review_id}",
+            "title": ACTIVITY_TITLES.get(notification.type, "Nueva actividad"),
+            "body": "Alguien a quien sigues publicó algo nuevo",
+            "type": notification.type,
+            "id": str(notification.id),
+            "url": url,
         }
     )
 
+    # One failing subscription must not keep the others from being notified.
     for subscription in subscriptions:
         try:
             _deliver(subscription, payload)
-        except Exception:
-            logger.exception("Unexpected error delivering a push notification")
+        except Exception as error:  # noqa: BLE001 - see the comment above the loop
+            # Only the class of the error: its message and traceback carry the
+            # subscription endpoint, which must never reach the logs.
+            logger.warning(
+                "Unexpected error delivering a push notification: %s", type(error).__name__
+            )
