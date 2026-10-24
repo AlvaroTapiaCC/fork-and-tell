@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from pywebpush import WebPushException, webpush
+from requests import RequestException
 from sqlalchemy import insert, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -19,6 +20,14 @@ logger = logging.getLogger(__name__)
 # statuses; anything else (e.g. a transient 5xx) is left alone and can be
 # retried the next time an activity is published.
 SUBSCRIPTION_GONE_STATUSES = {404, 410}
+
+# pywebpush defaults to TTL 0, which lets the push service drop the message
+# when the device is idle or the app is closed. A notification about new
+# activity stays relevant for a while, so the push service may hold it.
+PUSH_TTL_SECONDS = 12 * 60 * 60
+# Delivery runs inside the request that published the activity; a slow push
+# service must not hang it.
+PUSH_TIMEOUT_SECONDS = 10
 
 
 class PushStoreError(Exception):
@@ -98,6 +107,11 @@ def _deliver(subscription: dict, payload: str) -> None:
             data=payload,
             vapid_private_key=settings.vapid_private_key,
             vapid_claims={"sub": settings.vapid_subject},
+            ttl=PUSH_TTL_SECONDS,
+            timeout=PUSH_TIMEOUT_SECONDS,
+            # Without it the push service uses normal priority, which may wait
+            # for the device to wake up instead of waking it.
+            headers={"Urgency": "high"},
         )
     except WebPushException as error:
         status_code = error.response.status_code if error.response is not None else None
@@ -105,6 +119,9 @@ def _deliver(subscription: dict, payload: str) -> None:
             _delete_expired_subscription(subscription["id"])
         else:
             logger.warning("Push delivery failed with status %s", status_code)
+    except RequestException as error:
+        # A timeout or connection error is transient; the subscription is kept.
+        logger.warning("Push delivery failed: %s", type(error).__name__)
 
 
 ACTIVITY_TITLES = {

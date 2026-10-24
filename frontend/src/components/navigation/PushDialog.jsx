@@ -34,13 +34,20 @@ export default function PushDialog({ open, onClose, pushState, onEnable }) {
       <DialogTitle>Notificaciones</DialogTitle>
       <DialogContent>
         <DialogContentText sx={{ mb: 2 }}>
-          Te avisamos cuando alguien a quien sigues, o un restaurante que sigues, publica actividad
-          pública, incluso con la aplicación cerrada.
+          {status === PUSH_STATES.ACTIVE
+            ? "Te avisaremos aquí cuando alguien que sigues, o un restaurante que sigues, publique algo público. Al tocar un aviso se abre esa publicación."
+            : "Te avisamos cuando alguien a quien sigues, o un restaurante que sigues, publica actividad pública, incluso con la aplicación cerrada."}
         </DialogContentText>
         {pushState ? (
           <Alert severity={severityOf(status)} role="status" aria-live="polite">
             {pushState.message}
           </Alert>
+        ) : null}
+        {/* The backend sends notifications but keeps no inbox to list them. */}
+        {status === PUSH_STATES.ACTIVE ? (
+          <DialogContentText variant="caption" component="p" sx={{ mt: 2 }}>
+            Los avisos no se guardan en la app: lo que publican quienes sigues queda siempre en tu feed.
+          </DialogContentText>
         ) : null}
       </DialogContent>
       <DialogActions>

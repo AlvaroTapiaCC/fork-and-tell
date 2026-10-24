@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pywebpush import WebPushException
+from requests import Timeout as RequestsTimeout
 from sqlalchemy import create_engine, insert, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import StaticPool
@@ -324,6 +325,46 @@ def test_deliver_removes_subscription_on_gone_status(monkeypatch):
     with engine.connect() as connection:
         remaining = connection.scalar(select(push_subscriptions.c.id))
     assert remaining is None
+
+
+def test_deliver_asks_the_push_service_to_hold_and_wake(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(push_service, "webpush", lambda **kwargs: captured.update(kwargs))
+    push_service._deliver(
+        {"id": uuid4(), "endpoint": "https://push.example/x", "p256dh": "a", "auth": "b"},
+        "{}",
+    )
+    # TTL 0 would let the push service drop it while the app is closed.
+    assert captured["ttl"] > 0
+    assert captured["timeout"] > 0
+    assert captured["headers"]["Urgency"] == "high"
+
+
+def test_deliver_keeps_subscription_on_network_error(monkeypatch):
+    engine = memory_engine()
+    monkeypatch.setattr(push_service, "engine", engine)
+    subscription_id = uuid4()
+    _insert_subscription_with_id(
+        engine, subscription_id, user_id=uuid4(), endpoint="https://push.example/slow"
+    )
+
+    def fake_webpush(**kwargs):
+        raise RequestsTimeout("push service timed out")
+
+    monkeypatch.setattr(push_service, "webpush", fake_webpush)
+    push_service._deliver(
+        {
+            "id": subscription_id,
+            "endpoint": "https://push.example/slow",
+            "p256dh": "a",
+            "auth": "b",
+        },
+        "{}",
+    )
+
+    with engine.connect() as connection:
+        remaining = connection.scalar(select(push_subscriptions.c.id))
+    assert remaining == subscription_id
 
 
 def _insert_subscription_with_id(engine, subscription_id, *, user_id, endpoint):

@@ -2,6 +2,8 @@ import { ApiError } from "./apiClient.js";
 
 export const PUSH_STATES = Object.freeze({
   UNSUPPORTED: "unsupported",
+  // iOS only offers Web Push to apps added to the home screen.
+  NEEDS_INSTALL: "needs-install",
   DEFAULT: "default",
   GRANTED_UNSUBSCRIBED: "granted-unsubscribed",
   SUBSCRIBING: "subscribing",
@@ -12,10 +14,12 @@ export const PUSH_STATES = Object.freeze({
 
 const MESSAGES = Object.freeze({
   [PUSH_STATES.UNSUPPORTED]: "Este navegador no admite notificaciones push.",
+  [PUSH_STATES.NEEDS_INSTALL]:
+    "En iPhone, las notificaciones solo funcionan con la app instalada: en Safari toca Compartir → Agregar a inicio y abre Fork & Tell desde su ícono.",
   [PUSH_STATES.DEFAULT]: "Activa las notificaciones para enterarte de la actividad de quienes sigues.",
   [PUSH_STATES.GRANTED_UNSUBSCRIBED]: "Permiso concedido. Falta crear la suscripción.",
   [PUSH_STATES.SUBSCRIBING]: "Creando y registrando la suscripción…",
-  [PUSH_STATES.ACTIVE]: "Las notificaciones están activas en esta instalación.",
+  [PUSH_STATES.ACTIVE]: "Las notificaciones están activas en este dispositivo.",
   [PUSH_STATES.DENIED]: "Rechazaste el permiso de notificaciones. Puedes seguir usando la app.",
 });
 
@@ -27,6 +31,18 @@ function urlBase64ToUint8Array(base64String) {
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
   const rawData = atob(base64);
   return Uint8Array.from([...rawData].map((character) => character.charCodeAt(0)));
+}
+
+// An iPhone or iPad (iPadOS reports itself as a Mac with touch) where the app
+// runs in a Safari tab instead of standalone, from the home screen.
+function defaultNeedsHomeScreenInstall() {
+  if (typeof navigator === "undefined" || typeof window === "undefined") {
+    return false;
+  }
+  const isAppleMobile =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandalone = navigator.standalone === true || window.matchMedia?.("(display-mode: standalone)").matches;
+  return isAppleMobile && !isStandalone;
 }
 
 function defaultIsSupported() {
@@ -43,6 +59,7 @@ export function createPushController({
   api,
   getServiceWorkerRegistration,
   isSupported = defaultIsSupported,
+  needsHomeScreenInstall = defaultNeedsHomeScreenInstall,
   getPermission = () => Notification.permission,
   requestPermission = () => Notification.requestPermission(),
   onStateChange = () => {},
@@ -57,7 +74,7 @@ export function createPushController({
 
   async function refresh() {
     if (!isSupported()) {
-      return transition(PUSH_STATES.UNSUPPORTED);
+      return transition(needsHomeScreenInstall() ? PUSH_STATES.NEEDS_INSTALL : PUSH_STATES.UNSUPPORTED);
     }
     const permission = getPermission();
     if (permission === "denied") {

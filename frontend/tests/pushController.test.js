@@ -38,6 +38,7 @@ test("an unsupported browser is reported without touching permissions", async ()
     api: {},
     getServiceWorkerRegistration: async () => fakeRegistration(),
     isSupported: () => false,
+    needsHomeScreenInstall: () => false,
     getPermission: () => {
       permissionReads += 1;
       return "default";
@@ -48,6 +49,20 @@ test("an unsupported browser is reported without touching permissions", async ()
 
   assert.equal(controller.state.status, PUSH_STATES.UNSUPPORTED);
   assert.equal(permissionReads, 0);
+});
+
+test("an iPhone outside the home screen is asked to install the app first", async () => {
+  const controller = createPushController({
+    api: {},
+    getServiceWorkerRegistration: async () => fakeRegistration(),
+    isSupported: () => false,
+    needsHomeScreenInstall: () => true,
+  });
+
+  await controller.refresh();
+
+  assert.equal(controller.state.status, PUSH_STATES.NEEDS_INSTALL);
+  assert.match(controller.state.message, /Agregar a inicio/);
 });
 
 test("refresh distinguishes default, denied, granted-unsubscribed and active", async () => {
