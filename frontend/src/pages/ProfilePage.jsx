@@ -165,7 +165,11 @@ export default function ProfilePage() {
               <Tab label="Pública" value={ACTIVITY_TABS.PUBLIC} />
               <Tab label="Privada" value={ACTIVITY_TABS.PRIVATE} />
             </Tabs>
-          ) : null}
+          ) : (
+            <Typography variant="subtitle1" component="h2">
+              Actividad pública
+            </Typography>
+          )}
           <ActivityList
             list={activity}
             items={visibleActivity}

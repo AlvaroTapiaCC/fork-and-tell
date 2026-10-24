@@ -1,4 +1,18 @@
-import { Alert, Box, Button, Chip, Divider, Link, Stack, TextField, Typography } from "@mui/material";
+import SendIcon from "@mui/icons-material/Send";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Divider,
+  IconButton,
+  InputAdornment,
+  Link,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
 import { useFormik } from "formik";
 import { useCallback, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
@@ -127,20 +141,30 @@ function CommentForm({ photoId, replyingTo, onCancelReply, onPublished }) {
         />
       ) : null}
       {formik.status ? <Alert severity="error">{formik.status}</Alert> : null}
+      {/* The send button sits inside the field, as in the Figma. */}
       <TextField
         label={replyingTo ? "Tu respuesta" : "Escribe un comentario"}
         multiline
-        minRows={2}
+        maxRows={5}
         {...textFieldProps(formik, "text")}
+        slotProps={{
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton
+                  type="submit"
+                  color="primary"
+                  edge="end"
+                  aria-label={replyingTo ? "Publicar respuesta" : "Publicar comentario"}
+                  disabled={formik.isSubmitting || !isOnline}
+                >
+                  {formik.isSubmitting ? <CircularProgress size={20} aria-hidden="true" /> : <SendIcon />}
+                </IconButton>
+              </InputAdornment>
+            ),
+          },
+        }}
       />
-      <Button
-        type="submit"
-        variant="contained"
-        disabled={formik.isSubmitting || !isOnline}
-        sx={{ alignSelf: "flex-end" }}
-      >
-        {formik.isSubmitting ? "Publicando…" : "Publicar"}
-      </Button>
     </Stack>
   );
 }

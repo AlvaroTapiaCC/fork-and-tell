@@ -9,13 +9,14 @@ import FollowButton from "../components/common/FollowButton.jsx";
 import { ErrorState, LoadingState } from "../components/common/StateView.jsx";
 import TopBar from "../components/navigation/TopBar.jsx";
 import PhotoGallery from "../components/photos/PhotoGallery.jsx";
+import PhotoImage from "../components/photos/PhotoImage.jsx";
 import KnownVisitors from "../components/restaurants/KnownVisitors.jsx";
 import RatingSummary from "../components/restaurants/RatingSummary.jsx";
 import { REQUEST_STATUS, useApiRequest } from "../hooks/useApiRequest.js";
 import { useCursorList } from "../hooks/useCursorList.js";
 import { useRatingCriteria } from "../hooks/useRatingCriteria.js";
 import { api } from "../services/apiClient.js";
-import { toActivityItem } from "../utils/activity.js";
+import { PHOTO_KINDS, toActivityItem, VISIBILITY } from "../utils/activity.js";
 import { formatCount } from "../utils/format.js";
 
 function Section({ title, children }) {
@@ -87,6 +88,41 @@ function RecentEvaluations({ restaurantId }) {
   );
 }
 
+// Cover kinds in order of preference: the place itself, then a dish. Menu
+// photos are left out, a page of text does not work as a cover.
+const COVER_PHOTO_KINDS = [PHOTO_KINDS.VENUE, PHOTO_KINDS.DISH];
+
+async function findCoverPhoto(restaurantId, signal) {
+  for (const kind of COVER_PHOTO_KINDS) {
+    const page = await api.restaurants.photos(restaurantId, { kind }, { signal });
+    const photo = page.items.find((item) => item.visibility === VISIBILITY.PUBLIC);
+    if (photo) {
+      return photo;
+    }
+  }
+  return null;
+}
+
+// The hero image of the Figma. Restaurants have no photo of their own, so the
+// latest public community photo stands in; without one the page simply has
+// no cover, and a failed load is not worth an error on top of the page.
+function CoverPhoto({ restaurantId, restaurantName }) {
+  const cover = useApiRequest((signal) => findCoverPhoto(restaurantId, signal), [restaurantId]);
+  if (cover.status !== REQUEST_STATUS.SUCCESS || !cover.data) {
+    return null;
+  }
+  return (
+    <Box component={RouterLink} to={`/photos/${cover.data.id}`} sx={{ display: "block" }}>
+      <PhotoImage
+        src={cover.data.content_url}
+        alt={cover.data.caption ?? cover.data.dish_name ?? `Foto de ${restaurantName}`}
+        aspectRatio="16 / 9"
+        rounded={false}
+      />
+    </Box>
+  );
+}
+
 export default function RestaurantPage() {
   const { restaurantId } = useParams();
   const restaurant = useApiRequest((signal) => api.restaurants.detail(restaurantId, { signal }), [restaurantId]);
@@ -128,6 +164,7 @@ export default function RestaurantPage() {
   return (
     <>
       <TopBar title="Restaurante" showBack />
+      {restaurant.data ? <CoverPhoto restaurantId={restaurantId} restaurantName={restaurant.data.name} /> : null}
       <Box sx={{ p: 2, pb: 10 }}>{content}</Box>
       {restaurant.data ? (
         <Fab
