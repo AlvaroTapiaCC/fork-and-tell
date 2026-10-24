@@ -13,7 +13,7 @@ import {
 } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
-import { activityObject, activityPath } from "../../utils/activity.js";
+import { activityObject, activityPath, VISIBILITY } from "../../utils/activity.js";
 import { formatDateTime, formatHandle, formatRelativeTime } from "../../utils/format.js";
 import VisibilityChip from "../common/VisibilityChip.jsx";
 import PhotoImage from "../photos/PhotoImage.jsx";
@@ -127,8 +127,9 @@ export default function ActivityCard({ activityItem, linkToDetail = true }) {
         <ActivityBody type={type} activity={activity} />
         <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
           <VisibilityChip visibility={activity.visibility} />
-          {type === "review" || type === "photo" ? (
-            <ChatBubbleOutlineIcon fontSize="small" color="action" titleAccess="Tiene comentarios" />
+          {/* Only public photos take comments; a review is discussed on its photo. */}
+          {(type === "review" || type === "photo") && activity.visibility === VISIBILITY.PUBLIC ? (
+            <ChatBubbleOutlineIcon fontSize="small" color="action" titleAccess="Admite comentarios" />
           ) : null}
         </Stack>
       </Stack>

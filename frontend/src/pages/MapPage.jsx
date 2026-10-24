@@ -83,7 +83,7 @@ export default function MapPage() {
             <Alert severity="info">Hay más restaurantes en esta zona. Acerca el mapa para verlos todos.</Alert>
           ) : null}
         </Box>
-        <MapsProvider unavailableSx={{ mr: 8 }}>
+        <MapsProvider unavailableSx={{ pr: 8 }}>
           <RestaurantMap restaurants={area.restaurants} onIdle={area.loadArea} height="calc(100dvh - 136px)" />
         </MapsProvider>
         <Fab

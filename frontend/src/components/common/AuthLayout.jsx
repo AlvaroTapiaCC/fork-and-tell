@@ -11,9 +11,21 @@ export default function AuthLayout({ title, showHeader = true, children }) {
   return (
     <ThemeProvider theme={authTheme}>
       <CssBaseline />
-      <Box sx={{ flexGrow: 1, bgcolor: "background.default", color: "text.primary" }}>
+      <Box
+        sx={{
+          flexGrow: 1,
+          bgcolor: "background.default",
+          color: "text.primary",
+          // Without a header, the green page itself sits under the iPhone status bar.
+          pt: showHeader ? 0 : "env(safe-area-inset-top)",
+        }}
+      >
         {showHeader ? (
-          <AppBar position="static" elevation={0} sx={{ bgcolor: "appBar.main", color: "appBar.contrastText" }}>
+          <AppBar
+            position="static"
+            elevation={0}
+            sx={{ bgcolor: "appBar.main", color: "appBar.contrastText", pt: "env(safe-area-inset-top)" }}
+          >
             <Toolbar>
               <IconButton edge="start" color="inherit" aria-label="Volver" onClick={() => navigate("/welcome")}>
                 <ArrowBackIcon />

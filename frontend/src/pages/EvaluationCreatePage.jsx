@@ -49,7 +49,7 @@ function evaluationSchema(criteria) {
   });
 }
 
-function EvaluationForm({ restaurant, criteria }) {
+function EvaluationForm({ restaurant, criteria, onPublished }) {
   const isOnline = useOnlineStatus();
   const photoUploads = usePhotoUploads({ maxFiles: MAX_EVALUATION_PHOTOS });
   const [photoKind, setPhotoKind] = useState(PHOTO_KINDS.MENU);
@@ -81,6 +81,7 @@ function EvaluationForm({ restaurant, criteria }) {
           photo_ids: photos.map((photo) => photo.id),
         });
         setCreatedEvaluation(evaluation);
+        onPublished();
       } catch (error) {
         const existingId = error.payload?.detail?.evaluation?.id;
         if (error.status === CONFLICT_STATUS && existingId) {
@@ -160,6 +161,7 @@ export default function EvaluationCreatePage() {
   const { restaurantId } = useParams();
   const restaurant = useApiRequest((signal) => api.restaurants.detail(restaurantId, { signal }), [restaurantId]);
   const criteria = useRatingCriteria();
+  const [isPublished, setIsPublished] = useState(false);
 
   let content;
   if (restaurant.status === REQUEST_STATUS.LOADING || criteria.status === REQUEST_STATUS.LOADING) {
@@ -168,12 +170,14 @@ export default function EvaluationCreatePage() {
     const failedRequest = restaurant.status === REQUEST_STATUS.ERROR ? restaurant : criteria;
     content = <ErrorState error={failedRequest.error} onRetry={failedRequest.reload} />;
   } else {
-    content = <EvaluationForm restaurant={restaurant.data} criteria={criteria.data} />;
+    content = (
+      <EvaluationForm restaurant={restaurant.data} criteria={criteria.data} onPublished={() => setIsPublished(true)} />
+    );
   }
 
   return (
     <>
-      <TopBar title="Evaluar" showBack />
+      <TopBar title="Evaluar" showBack backTo={isPublished ? `/restaurants/${restaurantId}` : undefined} />
       <Box sx={{ p: 2 }}>{content}</Box>
     </>
   );

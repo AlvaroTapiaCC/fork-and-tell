@@ -71,7 +71,7 @@ export default function CheckInPage() {
     const visibilityText = createdVisit.visibility === VISIBILITY.PUBLIC ? "pública" : "privada";
     return (
       <>
-        <TopBar title="Check-in" showBack />
+        <TopBar title="Check-in" showBack backTo={`/restaurants/${restaurantId}`} />
         <PublishedState
           title="¡Check-in registrado!"
           description={`Tu visita a ${createdVisit.restaurant.name} quedó registrada como ${visibilityText}.`}

@@ -100,7 +100,7 @@ export default function PhotoUploadPage() {
   if (publishedPhotos) {
     return (
       <>
-        <TopBar title="Publicado" showBack />
+        <TopBar title="Publicado" showBack backTo={`/restaurants/${restaurantId}`} />
         <PublishedState
           description="Tu actividad ya está disponible según la visibilidad que elegiste."
           {...successActions(isDish, publishedPhotos[0], restaurantId)}

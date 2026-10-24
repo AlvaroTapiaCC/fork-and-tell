@@ -43,6 +43,10 @@ async function fetchSessionState() {
 }
 
 const ANONYMOUS_SESSION = Object.freeze({ status: SESSION_STATUS.ANONYMOUS, user: null });
+// A session the user closed on purpose: the next login starts from the feed
+// instead of returning to the page where they logged out (maybe someone
+// else's profile, seen from a different account).
+const LOGGED_OUT_SESSION = Object.freeze({ ...ANONYMOUS_SESSION, loggedOut: true });
 
 export function SessionProvider({ children }) {
   const [session, setSession] = useState({ status: SESSION_STATUS.LOADING, user: null });
@@ -74,11 +78,18 @@ export function SessionProvider({ children }) {
   const logout = useCallback(async () => {
     await forgetLocalUserData();
     await api.auth.logout();
-    setSession(ANONYMOUS_SESSION);
+    setSession(LOGGED_OUT_SESSION);
   }, []);
 
   const value = useMemo(
-    () => ({ status: session.status, user: session.user, login, register, logout }),
+    () => ({
+      status: session.status,
+      user: session.user,
+      loggedOut: Boolean(session.loggedOut),
+      login,
+      register,
+      logout,
+    }),
     [session, login, register, logout],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

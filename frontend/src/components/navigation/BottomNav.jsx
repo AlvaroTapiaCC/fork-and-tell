@@ -34,7 +34,13 @@ export default function BottomNav() {
   const ownProfilePath = user ? `/users/${user.handle}` : "/profile";
 
   return (
-    <Paper component="nav" aria-label="Navegación principal" elevation={0} sx={{ position: "sticky", bottom: 0 }}>
+    <Paper
+      component="nav"
+      aria-label="Navegación principal"
+      elevation={0}
+      // The iPhone home indicator sits below; the bar's green fills that strip.
+      sx={{ position: "sticky", bottom: 0, bgcolor: "appBar.main", pb: "env(safe-area-inset-bottom)" }}
+    >
       <BottomNavigation
         showLabels
         value={sectionOf(pathname, ownProfilePath)}

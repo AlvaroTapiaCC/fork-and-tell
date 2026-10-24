@@ -24,7 +24,7 @@ const reviewSchema = Yup.object({
   text: Yup.string().trim().required("Cuéntanos tu experiencia.").max(2000, "Máximo 2000 caracteres."),
 });
 
-function ReviewForm({ photo }) {
+function ReviewForm({ photo, onPublished }) {
   const isOnline = useOnlineStatus();
   const isPhotoPrivate = photo.visibility === VISIBILITY.PRIVATE;
   // A review can never be more visible than the photo it talks about.
@@ -44,6 +44,7 @@ function ReviewForm({ photo }) {
           visibility,
         });
         setCreatedReview(review);
+        onPublished();
       } catch (error) {
         setStatus(
           error.status === CONFLICT_STATUS
@@ -121,6 +122,7 @@ function ReviewNotAllowed({ photo, isAuthor }) {
 export default function ReviewCreatePage() {
   const { photoId } = useParams();
   const { user } = useSession();
+  const [isPublished, setIsPublished] = useState(false);
   const photo = useApiRequest((signal) => api.activity.photo(photoId, { signal }), [photoId]);
 
   let content;
@@ -137,14 +139,14 @@ export default function ReviewCreatePage() {
         <Typography variant="h3" component="h2">
           {photo.data.dish_name}
         </Typography>
-        {canReview ? <ReviewForm photo={photo.data} /> : <ReviewNotAllowed photo={photo.data} isAuthor={isAuthor} />}
+        {canReview ? <ReviewForm photo={photo.data} onPublished={() => setIsPublished(true)} /> : <ReviewNotAllowed photo={photo.data} isAuthor={isAuthor} />}
       </Stack>
     );
   }
 
   return (
     <>
-      <TopBar title="Reseñar plato" showBack />
+      <TopBar title="Reseñar plato" showBack backTo={isPublished ? `/photos/${photoId}` : undefined} />
       <Box sx={{ p: 2 }}>{content}</Box>
     </>
   );

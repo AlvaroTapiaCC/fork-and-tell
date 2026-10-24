@@ -6,14 +6,16 @@ import { SESSION_STATUS, useSession } from "../contexts/SessionContext.jsx";
 // Hiding a route is a convenience for the user; the backend still authorizes
 // every request on its own and answers 401 without a session.
 export function ProtectedRoute({ children }) {
-  const { status } = useSession();
+  const { status, loggedOut } = useSession();
   const location = useLocation();
 
   if (status === SESSION_STATUS.LOADING) {
     return <LoadingState label="Verificando tu sesión…" />;
   }
   if (status === SESSION_STATUS.ANONYMOUS) {
-    if (location.pathname === "/") {
+    // Only an expired session remembers where it was; logging out on purpose
+    // starts over.
+    if (location.pathname === "/" || loggedOut) {
       return <Navigate to="/welcome" replace />;
     }
     const nextPath = `${location.pathname}${location.search}`;

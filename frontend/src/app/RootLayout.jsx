@@ -23,7 +23,7 @@ export default function RootLayout() {
     >
       <Box role="status" aria-live="polite">
         {isOnline ? null : (
-          <Alert severity="warning" square>
+          <Alert severity="warning" square sx={{ pt: "calc(6px + env(safe-area-inset-top))" }}>
             Sin conexión: puedes consultar lo guardado, pero no publicar.
           </Alert>
         )}

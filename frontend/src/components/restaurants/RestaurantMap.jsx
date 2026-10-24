@@ -39,7 +39,7 @@ function MapLoadingGuard({ children, unavailableSx }) {
 }
 
 // Provides the Google Maps script once for the whole app. `unavailableSx`
-// lets a page keep its own controls clear of the fallback notice.
+// lets a page keep the notice's text clear of its own floating controls.
 export function MapsProvider({ children, unavailableSx }) {
   if (!GOOGLE_MAPS_API_KEY) {
     return <MapUnavailable message="El mapa no está configurado en esta instalación." sx={unavailableSx} />;
