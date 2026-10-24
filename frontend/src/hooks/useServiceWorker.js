@@ -12,6 +12,12 @@ import {
 // serves modules that are never precached.
 const SHOULD_REGISTER_SERVICE_WORKER = import.meta.env.PROD;
 
+// The browser only looks for a new sw.js when the app is (re)loaded, and an
+// installed iPhone app is resumed from the background, not reloaded. So the
+// app also asks when it comes back to the foreground and, while it is open,
+// every few minutes. Each check downloads only sw.js (a few KB).
+const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+
 export function useServiceWorker() {
   const navigate = useNavigate();
   const [waitingWorker, setWaitingWorker] = useState(null);
@@ -20,9 +26,22 @@ export function useServiceWorker() {
     if (!SHOULD_REGISTER_SERVICE_WORKER || !isServiceWorkerSupported()) {
       return undefined;
     }
-    registerServiceWorker({ onUpdateReady: setWaitingWorker }).catch((error) =>
-      console.error("Service worker registration failed", error),
-    );
+    let registration = null;
+    registerServiceWorker({ onUpdateReady: setWaitingWorker })
+      .then((newRegistration) => {
+        registration = newRegistration;
+      })
+      .catch((error) => console.error("Service worker registration failed", error));
+
+    const checkForUpdate = () => {
+      if (registration && document.visibilityState === "visible" && navigator.onLine) {
+        registration.update().catch(() => {
+          // A failed check is retried at the next one; nothing to tell the user.
+        });
+      }
+    };
+    const updateInterval = window.setInterval(checkForUpdate, UPDATE_CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", checkForUpdate);
 
     // notificationclick asks an open window to move through the router
     // instead of reloading the page.
@@ -43,6 +62,8 @@ export function useServiceWorker() {
     navigator.serviceWorker.addEventListener("message", handleMessage);
     navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
     return () => {
+      window.clearInterval(updateInterval);
+      document.removeEventListener("visibilitychange", checkForUpdate);
       navigator.serviceWorker.removeEventListener("message", handleMessage);
       navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
     };

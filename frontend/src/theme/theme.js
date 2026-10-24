@@ -57,6 +57,12 @@ const themeOptions = {
   },
   shape: { borderRadius: 4 },
   components: {
+    // The canvas behind the page, only visible when iOS rubber-bands past the
+    // top or bottom edge. Painting it like the top and bottom bars makes the
+    // bounce look native; the page itself keeps its light background.
+    MuiCssBaseline: {
+      styleOverrides: { html: { backgroundColor: scheme.onPrimaryContainer } },
+    },
     MuiCard: {
       defaultProps: { elevation: 0 },
       styleOverrides: { root: { borderRadius: 12 } },
