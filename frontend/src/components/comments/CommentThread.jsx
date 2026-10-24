@@ -141,13 +141,16 @@ function CommentForm({ photoId, replyingTo, onCancelReply, onPublished }) {
         />
       ) : null}
       {formik.status ? <Alert severity="error">{formik.status}</Alert> : null}
-      {/* The send button sits inside the field, as in the Figma. */}
+      {/* As in the Figma: a placeholder instead of a floating label (which
+          the send button inside a multiline field would misplace), and the
+          name of the field for screen readers on the textarea itself. */}
       <TextField
-        label={replyingTo ? "Tu respuesta" : "Escribe un comentario"}
+        placeholder={replyingTo ? "Escribe tu respuesta" : "Escribe un comentario"}
         multiline
         maxRows={5}
         {...textFieldProps(formik, "text")}
         slotProps={{
+          htmlInput: { "aria-label": replyingTo ? "Tu respuesta" : "Escribe un comentario" },
           input: {
             endAdornment: (
               <InputAdornment position="end">
