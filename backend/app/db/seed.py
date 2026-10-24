@@ -34,6 +34,7 @@ from app.db.schema import (
     visits,
 )
 from app.db.session import engine
+from app.db.showcase import seed_showcase
 from app.media.storage import MediaStorage, get_media_storage
 from app.services.photos import DISH
 from app.services.restaurants import (
@@ -379,11 +380,16 @@ def seed(storage: MediaStorage | None = None) -> bool:
                 user_ids,
                 restaurant_ids,
             )
+            showcase_changed = settings.seed_showcase_data and seed_showcase(
+                connection, storage, stored_keys, user_ids, restaurant_ids
+            )
     except Exception:
         for storage_key in stored_keys:
             storage.delete(storage_key)
         raise
-    return users_changed or styles_changed or restaurants_changed or feed_changed
+    return (
+        users_changed or styles_changed or restaurants_changed or feed_changed or showcase_changed
+    )
 
 
 if __name__ == "__main__":

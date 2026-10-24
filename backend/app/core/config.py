@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # application without registering. The seed only inserts missing fixtures,
     # so it stays available outside development.
     seed_demo_data: bool = False
+    # The group's showcase community (app/db/showcase.py), on top of the demo
+    # data. Off by default and in the tests, which assert the demo data alone.
+    seed_showcase_data: bool = False
     media_storage_backend: MediaStorageBackend = MediaStorageBackend.LOCAL
     media_local_path: Path = Path("var/media")
     media_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1)
