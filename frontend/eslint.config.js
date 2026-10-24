@@ -3,6 +3,23 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 
+// MUI 9 dropped system props: <Stack alignItems="center"> no longer styles
+// anything and the prop leaks into the DOM as an unknown attribute. Layout
+// and typography values belong in `sx`.
+const SYSTEM_PROPS = [
+  "display", "overflow", "position", "top", "right", "bottom", "left", "zIndex",
+  "flex", "flexBasis", "flexDirection", "flexGrow", "flexShrink", "flexWrap", "order",
+  "alignItems", "alignContent", "alignSelf", "justifyContent", "justifyItems", "justifySelf",
+  "gap", "rowGap", "columnGap",
+  "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight",
+  "m", "mt", "mr", "mb", "ml", "mx", "my", "margin",
+  "p", "pt", "pr", "pb", "pl", "px", "py", "padding",
+  "bgcolor", "border", "borderRadius", "boxShadow",
+  "textAlign", "fontWeight", "fontSize", "fontStyle", "fontFamily", "lineHeight",
+  "letterSpacing", "textTransform", "whiteSpace",
+];
+const LAYOUT_COMPONENTS = ["Box", "Stack", "Typography", "Link"];
+
 export default [
   { ignores: ["dist", "node_modules"] },
   js.configs.recommended,
@@ -19,6 +36,13 @@ export default [
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "no-unused-vars": ["error", { varsIgnorePattern: "^[A-Z_]" }],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: `JSXOpeningElement[name.name=/^(${LAYOUT_COMPONENTS.join("|")})$/] > JSXAttribute[name.name=/^(${SYSTEM_PROPS.join("|")})$/]`,
+          message: "MUI 9 ignores system props; move this value into `sx`.",
+        },
+      ],
     },
   },
   {

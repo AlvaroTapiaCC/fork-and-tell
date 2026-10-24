@@ -11,8 +11,8 @@ export default function RatingSummary({ ratings, criterionNames }) {
     );
   }
   return (
-    <Stack direction="row" spacing={3} alignItems="center">
-      <Stack alignItems="center" sx={{ minWidth: 96 }}>
+    <Stack direction="row" spacing={3} sx={{ alignItems: "center" }}>
+      <Stack sx={{ alignItems: "center", minWidth: 96 }}>
         <Typography variant="h1" component="p">
           {ratings.average.toFixed(1)}
         </Typography>
@@ -23,11 +23,11 @@ export default function RatingSummary({ ratings, criterionNames }) {
       </Stack>
       <Box component="dl" sx={{ flexGrow: 1, m: 0 }}>
         {ratings.criteria.map((criterion) => (
-          <Stack key={criterion.criterion} direction="row" justifyContent="space-between">
+          <Stack key={criterion.criterion} direction="row" sx={{ justifyContent: "space-between" }}>
             <Typography component="dt" variant="caption">
               {criterionNames[criterion.criterion] ?? criterion.criterion}
             </Typography>
-            <Typography component="dd" variant="caption" fontWeight={500} sx={{ m: 0 }}>
+            <Typography component="dd" variant="caption" sx={{ fontWeight: 500, m: 0 }}>
               {criterion.average.toFixed(1)}
             </Typography>
           </Stack>

@@ -76,9 +76,9 @@ export default function LoginPage() {
             Necesitas conexión para iniciar sesión.
           </Typography>
         )}
-        <Typography variant="body2" textAlign="center">
+        <Typography variant="body2" sx={{ textAlign: "center" }}>
           ¿No tienes cuenta?{" "}
-          <Link component={RouterLink} to={`/register${search}`} color="inherit" fontWeight={500}>
+          <Link component={RouterLink} to={`/register${search}`} color="inherit" sx={{ fontWeight: 500 }}>
             Crear cuenta
           </Link>
         </Typography>

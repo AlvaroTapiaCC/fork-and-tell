@@ -20,7 +20,7 @@ const ACTIVITY_TABS = Object.freeze({ PUBLIC: "public", PRIVATE: "private" });
 
 function ProfileCounter({ value, label }) {
   return (
-    <Stack alignItems="center">
+    <Stack sx={{ alignItems: "center" }}>
       <Typography variant="subtitle2" component="span">
         {value}
       </Typography>
@@ -36,7 +36,7 @@ function ProfileHeader({ profile, onFollowingChange, onLogout, isLoggingOut }) {
   return (
     <Card>
       <CardContent>
-        <Stack alignItems="center" spacing={1}>
+        <Stack spacing={1} sx={{ alignItems: "center" }}>
           <UserAvatar user={profile} size={64} />
           <Typography variant="h3" component="h2">
             {profile.name}

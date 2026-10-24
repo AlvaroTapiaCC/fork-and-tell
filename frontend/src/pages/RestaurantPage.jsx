@@ -31,12 +31,12 @@ function Section({ title, children }) {
 function RestaurantHeader({ restaurant, onFollowingChange }) {
   return (
     <Stack spacing={1}>
-      <Stack direction="row" alignItems="flex-start" spacing={2}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
         <Box sx={{ flexGrow: 1 }}>
           <Typography variant="h2" component="h1">
             {restaurant.name}
           </Typography>
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ color: "text.secondary" }}>
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", color: "text.secondary" }}>
             <PlaceIcon fontSize="small" aria-hidden="true" />
             <Typography variant="body2">{restaurant.address}</Typography>
           </Stack>
@@ -49,7 +49,7 @@ function RestaurantHeader({ restaurant, onFollowingChange }) {
           onChange={onFollowingChange}
         />
       </Stack>
-      <Stack direction="row" flexWrap="wrap" gap={1}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
         {restaurant.cuisine_styles.map((style) => (
           <Chip key={style.slug} label={style.name} size="small" sx={{ bgcolor: "surface.containerHigh" }} />
         ))}

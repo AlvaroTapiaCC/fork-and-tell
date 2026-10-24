@@ -50,7 +50,7 @@ export default function PhotoPicker({ uploads, multiple = false, disabled = fals
       <Typography variant="subtitle2" component="label" htmlFor={inputId}>
         {label}
       </Typography>
-      <Stack direction="row" flexWrap="wrap" gap={2} sx={{ pt: 1 }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 2, pt: 1 }}>
         {uploads.entries.map((entry) => (
           <PhotoTile key={entry.id} entry={entry} onRemove={uploads.removeEntry} disabled={disabled} />
         ))}

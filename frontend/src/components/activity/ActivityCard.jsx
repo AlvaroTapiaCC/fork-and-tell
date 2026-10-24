@@ -96,12 +96,12 @@ export default function ActivityCard({ activityItem, linkToDetail = true }) {
   const header = (
     <CardContent sx={{ pb: 1 }}>
       <Typography variant="body2">
-        <Link component={RouterLink} to={`/users/${author.handle}`} color="inherit" fontWeight={500}>
+        <Link component={RouterLink} to={`/users/${author.handle}`} color="inherit" sx={{ fontWeight: 500 }}>
           {formatHandle(author.handle)}
         </Link>{" "}
         {activitySentence(type, activity)}
       </Typography>
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 0.5 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 0.5 }}>
         <RestaurantIcon fontSize="small" color="primary" aria-hidden="true" />
         <Link
           component={RouterLink}
@@ -125,7 +125,7 @@ export default function ActivityCard({ activityItem, linkToDetail = true }) {
       <Stack spacing={1}>
         <ActivityPhotos type={type} activity={activity} />
         <ActivityBody type={type} activity={activity} />
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
           <VisibilityChip visibility={activity.visibility} />
           {type === "review" || type === "photo" ? (
             <ChatBubbleOutlineIcon fontSize="small" color="action" titleAccess="Tiene comentarios" />

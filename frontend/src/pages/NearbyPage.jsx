@@ -125,7 +125,7 @@ export default function NearbyPage() {
             <FormLabel component="legend" sx={{ typography: "subtitle2", mb: 1 }}>
               Estilo de comida
             </FormLabel>
-            <Stack direction="row" flexWrap="wrap" gap={1}>
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
               {(cuisineStyles.data ?? []).map((style) => {
                 const isSelected = selectedStyles.includes(style.slug);
                 return (

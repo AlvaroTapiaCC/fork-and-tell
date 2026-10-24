@@ -24,12 +24,12 @@ function Comment({ comment, onReply }) {
       <UserAvatar user={comment.author} size={32} />
       <Box sx={{ flexGrow: 1 }}>
         <Typography variant="body2">
-          <Link component={RouterLink} to={`/users/${comment.author.handle}`} color="inherit" fontWeight={500}>
+          <Link component={RouterLink} to={`/users/${comment.author.handle}`} color="inherit" sx={{ fontWeight: 500 }}>
             {formatHandle(comment.author.handle)}
           </Link>{" "}
           {comment.text}
         </Typography>
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Typography variant="caption" color="text.secondary" component="time" dateTime={comment.created_at}>
             {formatRelativeTime(comment.created_at)}
           </Typography>

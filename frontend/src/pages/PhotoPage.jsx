@@ -54,7 +54,7 @@ export default function PhotoPage() {
           />
           <CardContent>
             <Stack spacing={1.5}>
-              <Stack direction="row" spacing={1.5} alignItems="center">
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
                 <UserAvatar user={photoData.author} size={32} />
                 <Box sx={{ flexGrow: 1 }}>
                   <Link
@@ -65,7 +65,7 @@ export default function PhotoPage() {
                   >
                     {formatHandle(photoData.author.handle)}
                   </Link>
-                  <Typography variant="caption" color="text.secondary" display="block">
+                  <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                     {formatRelativeTime(photoData.created_at)}
                   </Typography>
                 </Box>

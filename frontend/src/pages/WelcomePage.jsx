@@ -8,7 +8,7 @@ import AuthLayout from "../components/common/AuthLayout.jsx";
 export default function WelcomePage() {
   return (
     <AuthLayout showHeader={false}>
-      <Stack alignItems="center" justifyContent="center" spacing={2} sx={{ minHeight: "70dvh", textAlign: "center" }}>
+      <Stack spacing={2} sx={{ alignItems: "center", justifyContent: "center", minHeight: "70dvh", textAlign: "center" }}>
         <RestaurantIcon sx={{ fontSize: 40 }} aria-hidden="true" />
         <Typography variant="h1">Fork &amp; Tell</Typography>
         <Typography variant="subtitle2" component="p">

@@ -9,7 +9,7 @@ import { errorMessage } from "../../utils/format.js";
 
 export function LoadingState({ label = "Cargando…" }) {
   return (
-    <Stack alignItems="center" spacing={2} sx={{ py: 6 }} role="status" aria-live="polite">
+    <Stack spacing={2} sx={{ alignItems: "center", py: 6 }} role="status" aria-live="polite">
       <CircularProgress aria-hidden="true" />
       <Typography variant="body2" color="text.secondary">
         {label}
@@ -21,9 +21,8 @@ export function LoadingState({ label = "Cargando…" }) {
 export function EmptyState({ icon, title, description, action }) {
   return (
     <Stack
-      alignItems="center"
       spacing={1.5}
-      sx={{ py: 5, px: 2, textAlign: "center", bgcolor: "background.paper", borderRadius: 3 }}
+      sx={{ alignItems: "center", py: 5, px: 2, textAlign: "center", bgcolor: "background.paper", borderRadius: 3 }}
       role="status"
     >
       {icon ? (
@@ -47,7 +46,7 @@ export function EmptyState({ icon, title, description, action }) {
 export function ErrorState({ error, onRetry, fallback }) {
   const isNetworkError = error?.kind === "network";
   return (
-    <Stack alignItems="center" spacing={1.5} sx={{ py: 5, px: 2, textAlign: "center" }} role="alert">
+    <Stack spacing={1.5} sx={{ alignItems: "center", py: 5, px: 2, textAlign: "center" }} role="alert">
       {isNetworkError ? (
         <CloudOffIcon color="action" fontSize="large" />
       ) : (

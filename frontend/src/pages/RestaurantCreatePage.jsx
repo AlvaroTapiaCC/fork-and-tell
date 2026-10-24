@@ -48,7 +48,7 @@ function DuplicateRestaurant({ existingRestaurant }) {
           <Typography variant="body2" color="text.secondary">
             Ya hay un restaurante con el mismo nombre y dirección. Puedes registrar tu experiencia en su ficha.
           </Typography>
-          <Stack direction="row" spacing={1.5} alignItems="center">
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
             <RestaurantIcon color="primary" aria-hidden="true" />
             <Typography variant="subtitle2">{existingRestaurant.name}</Typography>
           </Stack>
@@ -129,7 +129,7 @@ export default function RestaurantCreatePage() {
             {cuisineStyles.status === "error" ? (
               <Alert severity="error">No pudimos cargar los estilos de comida.</Alert>
             ) : (
-              <Stack direction="row" flexWrap="wrap" gap={1}>
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
                 {(cuisineStyles.data ?? []).map((style) => {
                   const isSelected = formik.values.cuisineStyles.includes(style.slug);
                   return (
