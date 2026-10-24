@@ -13,8 +13,11 @@ import NotFoundPage from "../pages/NotFoundPage.jsx";
 import PhotoPage from "../pages/PhotoPage.jsx";
 import PhotoUploadPage from "../pages/PhotoUploadPage.jsx";
 import ProfilePage from "../pages/ProfilePage.jsx";
+import PublishPage from "../pages/PublishPage.jsx";
+import PublishPlacePage from "../pages/PublishPlacePage.jsx";
 import RegisterPage from "../pages/RegisterPage.jsx";
 import RestaurantPage from "../pages/RestaurantPage.jsx";
+import RouteErrorPage from "../pages/RouteErrorPage.jsx";
 import ReviewCreatePage from "../pages/ReviewCreatePage.jsx";
 import SearchPage from "../pages/SearchPage.jsx";
 import WelcomePage from "../pages/WelcomePage.jsx";
@@ -37,6 +40,7 @@ function withSuspense(page) {
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: "/welcome", element: <PublicOnlyRoute><WelcomePage /></PublicOnlyRoute> },
       { path: "/login", element: <PublicOnlyRoute><LoginPage /></PublicOnlyRoute> },
@@ -50,6 +54,8 @@ export const router = createBrowserRouter([
         children: [
           { path: "/", element: <FeedPage /> },
           { path: "/search", element: <SearchPage /> },
+          { path: "/publish", element: <PublishPage /> },
+          { path: "/publish/:actionKey", element: <PublishPlacePage /> },
           { path: "/map", element: withSuspense(<MapPage />) },
           { path: "/nearby", element: withSuspense(<NearbyPage />) },
           { path: "/users/:handle", element: <ProfilePage /> },

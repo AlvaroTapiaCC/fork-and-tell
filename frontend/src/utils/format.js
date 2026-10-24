@@ -81,6 +81,7 @@ export function errorMessage(error, fallback = "Ocurrió un error inesperado.") 
   return error.message || fallback;
 }
 
+// The restaurant summary embedded in an activity carries no cuisine styles.
 export function cuisineStyleNames(restaurant) {
-  return restaurant.cuisine_styles.map((style) => style.name).join(", ");
+  return (restaurant.cuisine_styles ?? []).map((style) => style.name).join(", ");
 }

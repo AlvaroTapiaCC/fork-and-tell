@@ -14,7 +14,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useFormik } from "formik";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
 import * as Yup from "yup";
 
@@ -25,6 +25,7 @@ import { useApiRequest } from "../hooks/useApiRequest.js";
 import { GEOLOCATION_STATUS, useGeolocation } from "../hooks/useGeolocation.js";
 import { useOnlineStatus } from "../hooks/useOnlineStatus.js";
 import { api } from "../services/apiClient.js";
+import { findActivityAction } from "../utils/activityActions.js";
 import { errorMessage } from "../utils/format.js";
 import { textFieldProps } from "../utils/formik.js";
 
@@ -34,7 +35,7 @@ const restaurantSchema = Yup.object({
   name: Yup.string().trim().required("Ingresa el nombre del restaurante.").max(120, "Máximo 120 caracteres."),
   address: Yup.string().trim().required("Ingresa la dirección.").max(255, "Máximo 255 caracteres."),
   cuisineStyles: Yup.array().min(1, "Elige al menos un estilo de comida."),
-  position: Yup.object().nullable().required("Toca el mapa para marcar dónde está el restaurante."),
+  position: Yup.object().nullable().required("Marca dónde está el restaurante: usa tu ubicación o toca el mapa."),
 });
 
 function DuplicateRestaurant({ existingRestaurant }) {
@@ -85,7 +86,9 @@ export default function RestaurantCreatePage() {
           cuisine_styles: values.cuisineStyles,
         });
         showMessage(`¡Restaurante creado! ${restaurant.name} ya está disponible.`);
-        navigate(`/restaurants/${restaurant.id}`, { replace: true });
+        // Created from the "+" flow, it goes on to the action that was chosen.
+        const pendingAction = findActivityAction(searchParams.get("action"));
+        navigate(pendingAction ? pendingAction.path(restaurant.id) : `/restaurants/${restaurant.id}`, { replace: true });
       } catch (error) {
         // Duplicates are detected by the backend, which names the existing
         // restaurant so the user can go there instead of being stuck.
@@ -104,6 +107,16 @@ export default function RestaurantCreatePage() {
     const nextSelected = selected.includes(slug) ? selected.filter((style) => style !== slug) : [...selected, slug];
     formik.setFieldValue("cuisineStyles", nextSelected);
   }
+
+  // "Usar mi ubicación" also marks the restaurant there: people usually add a
+  // place while standing in it, and the form no longer depends on the map
+  // loading (no Maps key, quota exhausted). Tapping the map still adjusts it.
+  const { setFieldValue } = formik;
+  useEffect(() => {
+    if (geolocation.position) {
+      setFieldValue("position", geolocation.position);
+    }
+  }, [geolocation.position, setFieldValue]);
 
   const showStylesError = Boolean(formik.submitCount && formik.errors.cuisineStyles);
   const showPositionError = Boolean(formik.submitCount && formik.errors.position);
@@ -154,7 +167,7 @@ export default function RestaurantCreatePage() {
             </FormLabel>
             <Stack spacing={1}>
               <Typography variant="body2" color="text.secondary">
-                Toca el mapa en el lugar exacto del restaurante.
+                Si estás en el restaurante, usa tu ubicación. Si no, toca el mapa en el lugar exacto.
               </Typography>
               <Button
                 variant="text"
@@ -162,8 +175,13 @@ export default function RestaurantCreatePage() {
                 disabled={geolocation.status === GEOLOCATION_STATUS.LOCATING}
                 sx={{ alignSelf: "flex-start" }}
               >
-                Centrar en mi ubicación
+                {geolocation.status === GEOLOCATION_STATUS.LOCATING ? "Buscando tu ubicación…" : "Usar mi ubicación"}
               </Button>
+              {formik.values.position ? (
+                <Typography variant="body2" role="status" aria-live="polite">
+                  Ubicación marcada ({formik.values.position.lat.toFixed(5)}, {formik.values.position.lng.toFixed(5)}).
+                </Typography>
+              ) : null}
               {geolocation.status === GEOLOCATION_STATUS.DENIED ? (
                 <Alert severity="info">Sin permiso de ubicación: busca el lugar moviendo el mapa.</Alert>
               ) : null}

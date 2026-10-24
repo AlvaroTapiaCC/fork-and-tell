@@ -99,7 +99,7 @@ export default function FeedPage() {
         color="primary"
         aria-label="Publicar actividad"
         component={RouterLink}
-        to="/search?intent=publish"
+        to="/publish"
         sx={{ position: "fixed", bottom: 88, right: "max(16px, calc(50% - 284px))" }}
       >
         <AddIcon />
