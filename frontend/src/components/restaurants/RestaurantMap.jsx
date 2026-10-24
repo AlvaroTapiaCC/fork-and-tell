@@ -1,10 +1,11 @@
+import CloseIcon from "@mui/icons-material/Close";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
-import { Alert, Box, Button, Link, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, IconButton, Paper, Stack, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import {
   APILoadingStatus,
   APIProvider,
   AdvancedMarker,
-  InfoWindow,
   Map,
   Pin,
   useApiLoadingStatus,
@@ -13,7 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
-import { cuisineStyleNames } from "../../utils/format.js";
+import { formatDistance } from "../../utils/format.js";
 import { LoadingState } from "../common/StateView.jsx";
 
 // The key is public by design: it is bundled into the app and protected by
@@ -88,15 +89,45 @@ export function MapsProvider({ children, unavailableSx }) {
   );
 }
 
-function RestaurantInfo({ restaurant }) {
+// The card of the Figma at the bottom of the map, for the tapped marker.
+function RestaurantSheet({ restaurant, onClose }) {
+  const details = [restaurant.address];
+  if (restaurant.distance_m !== undefined) {
+    details.push(formatDistance(restaurant.distance_m));
+  }
   return (
-    <Stack spacing={0.5} sx={{ color: "text.primary" }}>
-      <Typography variant="subtitle2">{restaurant.name}</Typography>
-      <Typography variant="caption">{cuisineStyleNames(restaurant)}</Typography>
-      <Link component={RouterLink} to={`/restaurants/${restaurant.id}`} variant="body2">
-        Ver ficha
-      </Link>
-    </Stack>
+    <Paper
+      elevation={3}
+      role="dialog"
+      aria-label={restaurant.name}
+      sx={{ position: "absolute", left: 8, right: 8, bottom: 8, p: 2, borderRadius: 3 }}
+    >
+      <Stack spacing={1}>
+        <Stack direction="row" sx={{ alignItems: "flex-start" }}>
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography variant="subtitle1" component="h2" noWrap>
+              {restaurant.name}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {details.join(" · ")}
+            </Typography>
+          </Box>
+          <IconButton size="small" aria-label="Cerrar" onClick={onClose} sx={{ mt: -0.5, mr: -0.5 }}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Stack>
+        {restaurant.cuisine_styles?.length ? (
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5 }}>
+            {restaurant.cuisine_styles.map((style) => (
+              <Chip key={style.slug} label={style.name} size="small" sx={{ bgcolor: "surface.primaryContainer" }} />
+            ))}
+          </Stack>
+        ) : null}
+        <Button variant="contained" fullWidth component={RouterLink} to={`/restaurants/${restaurant.id}`}>
+          Ver restaurante
+        </Button>
+      </Stack>
+    </Paper>
   );
 }
 
@@ -116,6 +147,7 @@ export default function RestaurantMap({
   ariaLabel = "Mapa de restaurantes",
 }) {
   const [selectedRestaurant, setSelectedRestaurant] = useState(null);
+  const theme = useTheme();
 
   function handleIdle(event) {
     const bounds = event.map.getBounds();
@@ -127,11 +159,14 @@ export default function RestaurantMap({
   function handleClick(event) {
     if (onMapClick && event.detail.latLng) {
       onMapClick(event.detail.latLng);
+      return;
     }
+    // Tapping the map itself closes the card of the selected restaurant.
+    setSelectedRestaurant(null);
   }
 
   return (
-    <Box sx={{ height, borderRadius: 3, overflow: "hidden" }} role="region" aria-label={ariaLabel}>
+    <Box sx={{ position: "relative", height, borderRadius: 3, overflow: "hidden" }} role="region" aria-label={ariaLabel}>
       <Map
         mapId={MAP_ID}
         defaultCenter={defaultCenter}
@@ -142,16 +177,25 @@ export default function RestaurantMap({
         onIdle={handleIdle}
         onClick={handleClick}
       >
-        {restaurants.map((restaurant) => (
-          <AdvancedMarker
-            key={restaurant.id}
-            position={{ lat: restaurant.latitude, lng: restaurant.longitude }}
-            title={restaurant.name}
-            onClick={() => setSelectedRestaurant(restaurant)}
-          >
-            <Pin />
-          </AdvancedMarker>
-        ))}
+        {restaurants.map((restaurant) => {
+          const isSelected = restaurant.id === selectedRestaurant?.id;
+          return (
+            <AdvancedMarker
+              key={restaurant.id}
+              position={{ lat: restaurant.latitude, lng: restaurant.longitude }}
+              title={restaurant.name}
+              zIndex={isSelected ? 1 : 0}
+              onClick={() => setSelectedRestaurant(restaurant)}
+            >
+              <Pin
+                background={isSelected ? theme.palette.primary.dark : theme.palette.primary.main}
+                borderColor={theme.palette.primary.dark}
+                glyphColor={theme.palette.primary.contrastText}
+                scale={isSelected ? 1.3 : 1}
+              />
+            </AdvancedMarker>
+          );
+        })}
         <FocusOn position={focusPosition} />
         {userPosition ? (
           <AdvancedMarker position={userPosition} title="Tu ubicación">
@@ -159,15 +203,10 @@ export default function RestaurantMap({
           </AdvancedMarker>
         ) : null}
         {pickedPosition ? <AdvancedMarker position={pickedPosition} title="Ubicación elegida" /> : null}
-        {selectedRestaurant ? (
-          <InfoWindow
-            position={{ lat: selectedRestaurant.latitude, lng: selectedRestaurant.longitude }}
-            onCloseClick={() => setSelectedRestaurant(null)}
-          >
-            <RestaurantInfo restaurant={selectedRestaurant} />
-          </InfoWindow>
-        ) : null}
       </Map>
+      {selectedRestaurant ? (
+        <RestaurantSheet restaurant={selectedRestaurant} onClose={() => setSelectedRestaurant(null)} />
+      ) : null}
     </Box>
   );
 }
