@@ -23,22 +23,33 @@ function Comment({ comment, onReply }) {
     <Stack direction="row" spacing={1.5} component="article">
       <UserAvatar user={comment.author} size={32} />
       <Box sx={{ flexGrow: 1 }}>
-        <Typography variant="body2">
-          <Link component={RouterLink} to={`/users/${comment.author.handle}`} color="inherit" sx={{ fontWeight: 500 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "baseline" }}>
+          <Link
+            component={RouterLink}
+            to={`/users/${comment.author.handle}`}
+            variant="subtitle2"
+            color="inherit"
+            underline="hover"
+          >
             {formatHandle(comment.author.handle)}
-          </Link>{" "}
-          {comment.text}
-        </Typography>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          </Link>
           <Typography variant="caption" color="text.secondary" component="time" dateTime={comment.created_at}>
             {formatRelativeTime(comment.created_at)}
           </Typography>
-          {onReply ? (
-            <Button size="small" onClick={() => onReply(comment)} sx={{ minWidth: 0 }}>
-              Responder
-            </Button>
-          ) : null}
         </Stack>
+        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+          {comment.text}
+        </Typography>
+        {onReply ? (
+          <Button
+            size="small"
+            color="inherit"
+            onClick={() => onReply(comment)}
+            sx={{ minWidth: 0, px: 0, textTransform: "none", typography: "caption", fontWeight: 500 }}
+          >
+            Responder
+          </Button>
+        ) : null}
       </Box>
     </Stack>
   );

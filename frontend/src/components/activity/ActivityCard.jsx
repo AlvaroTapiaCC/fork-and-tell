@@ -1,5 +1,5 @@
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
-import RestaurantIcon from "@mui/icons-material/Restaurant";
+import RestaurantIcon from "@mui/icons-material/RestaurantMenu";
 import {
   Card,
   CardActionArea,

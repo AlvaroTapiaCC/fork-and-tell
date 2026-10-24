@@ -1,4 +1,4 @@
-import RestaurantIcon from "@mui/icons-material/Restaurant";
+import RestaurantIcon from "@mui/icons-material/RestaurantMenu";
 import { Chip, Skeleton } from "@mui/material";
 
 // Which restaurant a form is registering activity in.

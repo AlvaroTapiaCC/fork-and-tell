@@ -11,7 +11,11 @@ export default function RatingSummary({ ratings, criterionNames }) {
     );
   }
   return (
-    <Stack direction="row" spacing={3} sx={{ alignItems: "center" }}>
+    <Stack
+      direction="row"
+      spacing={3}
+      sx={{ alignItems: "center", bgcolor: "surface.primaryContainer", borderRadius: 3, p: 2 }}
+    >
       <Stack sx={{ alignItems: "center", minWidth: 96 }}>
         <Typography variant="h1" component="p">
           {ratings.average.toFixed(1)}

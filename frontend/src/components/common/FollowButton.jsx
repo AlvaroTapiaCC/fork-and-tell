@@ -29,8 +29,9 @@ export default function FollowButton({ isFollowing, onFollow, onUnfollow, onChan
   return (
     <Button
       size={size}
-      variant={isFollowing ? "outlined" : "contained"}
+      variant="contained"
       color={isFollowing ? "error" : "primary"}
+      sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
       onClick={toggleFollow}
       disabled={isPending || !isOnline}
       aria-pressed={isFollowing}

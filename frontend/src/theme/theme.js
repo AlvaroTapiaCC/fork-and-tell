@@ -37,6 +37,8 @@ const themeOptions = {
       containerHigh: scheme.surfaceContainerHigh,
       containerHighest: scheme.surfaceContainerHighest,
       avatar: scheme.avatar,
+      // Tinted card of the restaurant rating summary.
+      primaryContainer: scheme.primaryContainer,
     },
     appBar: { main: scheme.onPrimaryContainer, contrastText: scheme.onPrimary },
   },
@@ -64,6 +66,27 @@ const themeOptions = {
     },
     MuiTextField: {
       defaultProps: { fullWidth: true },
+    },
+    // The Figma draws every rating with the brand green, not MUI's amber.
+    MuiRating: {
+      styleOverrides: { iconFilled: { color: scheme.primary } },
+    },
+    // Público/Privado is a pill whose selected half is filled, as in the Figma.
+    MuiToggleButtonGroup: {
+      styleOverrides: { root: { borderRadius: 999 } },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: {
+          paddingInline: 16,
+          "&:first-of-type": { borderTopLeftRadius: 999, borderBottomLeftRadius: 999 },
+          "&:last-of-type": { borderTopRightRadius: 999, borderBottomRightRadius: 999 },
+          "&.Mui-selected, &.Mui-selected:hover": {
+            backgroundColor: scheme.primary,
+            color: scheme.onPrimary,
+          },
+        },
+      },
     },
   },
 };

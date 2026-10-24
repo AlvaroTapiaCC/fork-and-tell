@@ -33,6 +33,15 @@ export function formatHandle(handle) {
   return `@${handle}`;
 }
 
+// ISO 3166 alpha-2 code to its flag emoji ("CL" → 🇨🇱): each letter maps to a
+// regional indicator symbol. Returns "" for anything that is not two letters.
+export function flagEmoji(countryCode) {
+  if (!/^[A-Za-z]{2}$/.test(countryCode ?? "")) {
+    return "";
+  }
+  return String.fromCodePoint(...[...countryCode.toUpperCase()].map((letter) => 0x1f1a5 + letter.charCodeAt(0)));
+}
+
 export function formatDistance(meters) {
   return meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`;
 }

@@ -1,4 +1,4 @@
-import RestaurantIcon from "@mui/icons-material/Restaurant";
+import RestaurantIcon from "@mui/icons-material/RestaurantMenu";
 import { Avatar, ListItem, ListItemAvatar, ListItemButton, ListItemText } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 

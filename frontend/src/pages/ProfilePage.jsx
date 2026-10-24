@@ -1,4 +1,4 @@
-import RestaurantIcon from "@mui/icons-material/Restaurant";
+import RestaurantIcon from "@mui/icons-material/RestaurantMenu";
 import { Box, Button, Card, CardContent, Stack, Tab, Tabs, Typography } from "@mui/material";
 import { useCallback, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
@@ -14,7 +14,7 @@ import { REQUEST_STATUS, useApiRequest } from "../hooks/useApiRequest.js";
 import { useCursorList } from "../hooks/useCursorList.js";
 import { api } from "../services/apiClient.js";
 import { activityObject } from "../utils/activity.js";
-import { errorMessage, formatHandle } from "../utils/format.js";
+import { errorMessage, flagEmoji, formatHandle } from "../utils/format.js";
 
 const ACTIVITY_TABS = Object.freeze({ PUBLIC: "public", PRIVATE: "private" });
 
@@ -42,7 +42,8 @@ function ProfileHeader({ profile, onFollowingChange, onLogout, isLoggingOut }) {
             {profile.name}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {formatHandle(profile.handle)} · {nationalityName}
+            {formatHandle(profile.handle)} · <span aria-hidden="true">{flagEmoji(profile.nationality.code)}</span>{" "}
+            {nationalityName}
           </Typography>
           <Stack direction="row" spacing={3} sx={{ py: 1 }}>
             <ProfileCounter value={profile.counters.activity} label="Actividad" />

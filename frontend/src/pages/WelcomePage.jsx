@@ -1,5 +1,5 @@
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import RestaurantIcon from "@mui/icons-material/Restaurant";
+import RestaurantIcon from "@mui/icons-material/RestaurantMenu";
 import { Button, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
