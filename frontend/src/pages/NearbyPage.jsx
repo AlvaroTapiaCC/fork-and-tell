@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
+import { ChipsSkeleton } from "../components/common/Skeletons.jsx";
 import { ErrorState, LoadingState } from "../components/common/StateView.jsx";
 import TopBar from "../components/navigation/TopBar.jsx";
 import RestaurantListItem from "../components/restaurants/RestaurantListItem.jsx";
@@ -125,6 +126,10 @@ export default function NearbyPage() {
             <FormLabel component="legend" sx={{ typography: "subtitle2", mb: 1 }}>
               Estilo de comida
             </FormLabel>
+            {cuisineStyles.status === REQUEST_STATUS.LOADING ? <ChipsSkeleton /> : null}
+            {cuisineStyles.status === REQUEST_STATUS.ERROR ? (
+              <Alert severity="error">No pudimos cargar los estilos de comida.</Alert>
+            ) : null}
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
               {(cuisineStyles.data ?? []).map((style) => {
                 const isSelected = selectedStyles.includes(style.slug);

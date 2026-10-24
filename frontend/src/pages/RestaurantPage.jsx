@@ -1,6 +1,6 @@
 import AddIcon from "@mui/icons-material/Add";
 import PlaceIcon from "@mui/icons-material/Place";
-import { Box, Card, CardContent, Chip, Divider, Fab, Stack, Typography } from "@mui/material";
+import { Box, Card, CardContent, Chip, Divider, Fab, Skeleton, Stack, Typography } from "@mui/material";
 import { useCallback } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 
@@ -105,9 +105,13 @@ async function findCoverPhoto(restaurantId, signal) {
 
 // The hero image of the Figma. Restaurants have no photo of their own, so the
 // latest public community photo stands in; without one the page simply has
-// no cover, and a failed load is not worth an error on top of the page.
+// no cover, and a failed load is not worth an error on top of the page. While
+// it loads, a placeholder of the same size keeps the page from jumping.
 function CoverPhoto({ restaurantId, restaurantName }) {
   const cover = useApiRequest((signal) => findCoverPhoto(restaurantId, signal), [restaurantId]);
+  if (cover.status === REQUEST_STATUS.LOADING) {
+    return <Skeleton variant="rectangular" sx={{ width: "100%", height: "auto", aspectRatio: "16 / 9" }} aria-hidden="true" />;
+  }
   if (cover.status !== REQUEST_STATUS.SUCCESS || !cover.data) {
     return null;
   }
@@ -126,7 +130,7 @@ function CoverPhoto({ restaurantId, restaurantName }) {
 export default function RestaurantPage() {
   const { restaurantId } = useParams();
   const restaurant = useApiRequest((signal) => api.restaurants.detail(restaurantId, { signal }), [restaurantId]);
-  const { criterionNames } = useRatingCriteria();
+  const ratingCriteria = useRatingCriteria();
 
   function updateFollowing(isFollowing) {
     restaurant.updateData((current) => ({ ...current, viewer: { ...current.viewer, following: isFollowing } }));
@@ -144,7 +148,12 @@ export default function RestaurantPage() {
           <Stack spacing={3} divider={<Divider flexItem />}>
             <RestaurantHeader restaurant={restaurant.data} onFollowingChange={updateFollowing} />
             <Section title="Evaluaciones">
-              <RatingSummary ratings={restaurant.data.ratings} criterionNames={criterionNames} />
+              {/* Waits for the criterion names, not to flash their internal slugs. */}
+              {ratingCriteria.status === REQUEST_STATUS.LOADING ? (
+                <Skeleton variant="rounded" height={104} sx={{ borderRadius: 3 }} aria-hidden="true" />
+              ) : (
+                <RatingSummary ratings={restaurant.data.ratings} criterionNames={ratingCriteria.criterionNames} />
+              )}
             </Section>
             <Section title="Personas que sigues estuvieron aquí">
               <KnownVisitors knownVisitors={restaurant.data.known_visitors} />

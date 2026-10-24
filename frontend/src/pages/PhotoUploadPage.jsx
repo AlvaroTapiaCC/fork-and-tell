@@ -19,8 +19,9 @@ import PublishedState from "../components/common/PublishedState.jsx";
 import VisibilitySelect from "../components/common/VisibilitySelect.jsx";
 import TopBar from "../components/navigation/TopBar.jsx";
 import PhotoPicker from "../components/photos/PhotoPicker.jsx";
+import { ErrorState } from "../components/common/StateView.jsx";
 import RestaurantChip from "../components/restaurants/RestaurantChip.jsx";
-import { useApiRequest } from "../hooks/useApiRequest.js";
+import { REQUEST_STATUS, useApiRequest } from "../hooks/useApiRequest.js";
 import { useOnlineStatus } from "../hooks/useOnlineStatus.js";
 import { usePhotoUploads } from "../hooks/usePhotoUploads.js";
 import { api } from "../services/apiClient.js";
@@ -105,6 +106,19 @@ export default function PhotoUploadPage() {
           description="Tu actividad ya está disponible según la visibilidad que elegiste."
           {...successActions(isDish, publishedPhotos[0], restaurantId)}
         />
+      </>
+    );
+  }
+
+  // Without its restaurant the form cannot be sent; say so instead of a
+  // placeholder that never fills in.
+  if (restaurant.status === REQUEST_STATUS.ERROR) {
+    return (
+      <>
+        <TopBar title={title} showBack />
+        <Box sx={{ p: 2 }}>
+          <ErrorState error={restaurant.error} onRetry={restaurant.reload} />
+        </Box>
       </>
     );
   }

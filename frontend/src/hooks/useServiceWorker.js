@@ -50,11 +50,14 @@ export function useServiceWorker() {
         navigate(event.data.url);
       }
     };
-    // Once the new worker takes over, reload so the whole page comes from
-    // one build only.
+    // Once a new worker replaces the old one, reload so the whole page comes
+    // from one build only. On the very first visit there is no old worker:
+    // the first one claims the page it already loaded, and reloading then
+    // would only flash the screen white.
+    const wasControlled = Boolean(navigator.serviceWorker.controller);
     let isReloading = false;
     const handleControllerChange = () => {
-      if (!isReloading) {
+      if (wasControlled && !isReloading) {
         isReloading = true;
         window.location.reload();
       }

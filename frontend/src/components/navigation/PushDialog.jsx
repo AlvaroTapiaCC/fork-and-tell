@@ -1,11 +1,13 @@
 import {
   Alert,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
+  Stack,
 } from "@mui/material";
 
 import { PUSH_STATES } from "../../services/pushController.js";
@@ -42,7 +44,12 @@ export default function PushDialog({ open, onClose, pushState, onEnable }) {
           <Alert severity={severityOf(status)} role="status" aria-live="polite">
             {pushState.message}
           </Alert>
-        ) : null}
+        ) : (
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }} role="status" aria-live="polite">
+            <CircularProgress size={20} aria-hidden="true" />
+            <DialogContentText>Revisando el estado de las notificaciones…</DialogContentText>
+          </Stack>
+        )}
         {/* The backend sends notifications but keeps no inbox to list them. */}
         {status === PUSH_STATES.ACTIVE ? (
           <DialogContentText variant="caption" component="p" sx={{ mt: 2 }}>

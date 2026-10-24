@@ -7,8 +7,9 @@ import * as Yup from "yup";
 import PublishedState from "../components/common/PublishedState.jsx";
 import VisibilitySelect from "../components/common/VisibilitySelect.jsx";
 import TopBar from "../components/navigation/TopBar.jsx";
+import { ErrorState } from "../components/common/StateView.jsx";
 import RestaurantChip from "../components/restaurants/RestaurantChip.jsx";
-import { useApiRequest } from "../hooks/useApiRequest.js";
+import { REQUEST_STATUS, useApiRequest } from "../hooks/useApiRequest.js";
 import { useOnlineStatus } from "../hooks/useOnlineStatus.js";
 import { api } from "../services/apiClient.js";
 import { VISIBILITY } from "../utils/activity.js";
@@ -78,6 +79,19 @@ export default function CheckInPage() {
           primaryAction={{ to: `/restaurants/${restaurantId}/photos/new?kind=dish`, label: "Agregar una foto" }}
           secondaryAction={{ to: `/restaurants/${restaurantId}`, label: "Volver a la ficha" }}
         />
+      </>
+    );
+  }
+
+  // Without its restaurant the form cannot be sent; say so instead of a
+  // placeholder that never fills in.
+  if (restaurant.status === REQUEST_STATUS.ERROR) {
+    return (
+      <>
+        <TopBar title="Check-in" showBack />
+        <Box sx={{ p: 2 }}>
+          <ErrorState error={restaurant.error} onRetry={restaurant.reload} />
+        </Box>
       </>
     );
   }

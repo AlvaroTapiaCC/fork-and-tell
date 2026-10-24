@@ -2,6 +2,7 @@ import { Box, List, Stack, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 
+import { ListSkeleton } from "../components/common/Skeletons.jsx";
 import TopBar from "../components/navigation/TopBar.jsx";
 import RestaurantListItem from "../components/restaurants/RestaurantListItem.jsx";
 import RestaurantSearch from "../components/restaurants/RestaurantSearch.jsx";
@@ -25,27 +26,30 @@ function recentlyVisited(activityPage) {
 }
 
 // The "Visitados recientemente" shortcut of the Figma. It is a convenience
-// over the search below, so a failed load simply leaves it out.
+// over the search below, so a failed load or no visits simply leave it out;
+// while it loads, placeholder rows hold its place.
 function RecentlyVisited({ action }) {
   const { user } = useSession();
   const activity = useApiRequest((signal) => api.users.activity(user.handle, {}, { signal }), [user.handle]);
-  if (activity.status !== REQUEST_STATUS.SUCCESS) {
+  const restaurants = activity.status === REQUEST_STATUS.SUCCESS ? recentlyVisited(activity.data) : [];
+  if (activity.status === REQUEST_STATUS.ERROR || (activity.status === REQUEST_STATUS.SUCCESS && !restaurants.length)) {
     return null;
   }
-  const restaurants = recentlyVisited(activity.data);
-  if (restaurants.length === 0) {
-    return null;
-  }
+  const isLoading = activity.status === REQUEST_STATUS.LOADING;
   return (
-    <Stack spacing={1}>
+    <Stack spacing={1} aria-busy={isLoading}>
       <Typography variant="subtitle2" component="h2">
         Visitados recientemente
       </Typography>
-      <List sx={{ bgcolor: "background.paper", borderRadius: 3 }}>
-        {restaurants.map((restaurant) => (
-          <RestaurantListItem key={restaurant.id} restaurant={restaurant} to={action.path(restaurant.id)} />
-        ))}
-      </List>
+      {isLoading ? (
+        <ListSkeleton rows={3} />
+      ) : (
+        <List sx={{ bgcolor: "background.paper", borderRadius: 3 }}>
+          {restaurants.map((restaurant) => (
+            <RestaurantListItem key={restaurant.id} restaurant={restaurant} to={action.path(restaurant.id)} />
+          ))}
+        </List>
+      )}
     </Stack>
   );
 }
