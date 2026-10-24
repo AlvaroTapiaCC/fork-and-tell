@@ -26,13 +26,16 @@ export function ProtectedRoute({ children }) {
 
 // Login and registration make no sense with a session already open.
 export function PublicOnlyRoute({ children }) {
-  const { status } = useSession();
+  const { status, isNewAccount } = useSession();
   const location = useLocation();
 
   if (status === SESSION_STATUS.LOADING) {
     return <LoadingState label="Verificando tu sesión…" />;
   }
   if (status === SESSION_STATUS.AUTHENTICATED) {
+    if (isNewAccount) {
+      return <Navigate to="/account-created" replace />;
+    }
     const nextPath = new URLSearchParams(location.search).get("next");
     // Only same-app paths are followed, never an absolute URL.
     const isSafeNextPath = nextPath?.startsWith("/") && !nextPath.startsWith("//");

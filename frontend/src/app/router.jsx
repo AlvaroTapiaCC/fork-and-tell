@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router-dom";
 
 import { LoadingState } from "../components/common/StateView.jsx";
 import AppShell from "../components/navigation/AppShell.jsx";
+import AccountCreatedPage from "../pages/AccountCreatedPage.jsx";
 import ActivityDetailPage from "../pages/ActivityDetailPage.jsx";
 import CheckInPage from "../pages/CheckInPage.jsx";
 import EvaluationCreatePage from "../pages/EvaluationCreatePage.jsx";
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       { path: "/welcome", element: <PublicOnlyRoute><WelcomePage /></PublicOnlyRoute> },
       { path: "/login", element: <PublicOnlyRoute><LoginPage /></PublicOnlyRoute> },
       { path: "/register", element: <PublicOnlyRoute><RegisterPage /></PublicOnlyRoute> },
+      { path: "/account-created", element: <ProtectedRoute><AccountCreatedPage /></ProtectedRoute> },
       {
         element: (
           <ProtectedRoute>

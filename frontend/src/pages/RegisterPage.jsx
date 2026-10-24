@@ -3,7 +3,6 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import AuthLayout from "../components/common/AuthLayout.jsx";
-import { useFeedback } from "../contexts/FeedbackContext.jsx";
 import { useSession } from "../contexts/SessionContext.jsx";
 import { useApiRequest } from "../hooks/useApiRequest.js";
 import { useOnlineStatus } from "../hooks/useOnlineStatus.js";
@@ -35,7 +34,6 @@ const registerSchema = Yup.object({
 
 export default function RegisterPage() {
   const { register } = useSession();
-  const { showMessage } = useFeedback();
   const isOnline = useOnlineStatus();
   const countries = useApiRequest((signal) => api.auth.countries({ signal }), []);
   const countryOptions = countries.data ?? [];
@@ -53,7 +51,6 @@ export default function RegisterPage() {
           nationality: values.nationality,
           password: values.password,
         });
-        showMessage("¡Cuenta creada! Ya puedes descubrir restaurantes.");
       } catch (error) {
         // The backend names the field already taken, so the form marks that
         // field instead of showing a generic error.
@@ -102,6 +99,7 @@ export default function RegisterPage() {
           id="nationality"
           options={countryOptions}
           loading={countries.status === "loading"}
+          loadingText="Cargando países…"
           value={selectedCountry}
           getOptionLabel={(country) => country.name}
           isOptionEqualToValue={(option, value) => option.code === value.code}

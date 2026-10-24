@@ -15,12 +15,13 @@ import {
 } from "@mui/material";
 import { useFormik } from "formik";
 import { useEffect, useState } from "react";
-import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import * as Yup from "yup";
 
+import PublishedState from "../components/common/PublishedState.jsx";
+import { ChipsSkeleton } from "../components/common/Skeletons.jsx";
 import TopBar from "../components/navigation/TopBar.jsx";
 import RestaurantMap, { MapsProvider } from "../components/restaurants/RestaurantMap.jsx";
-import { useFeedback } from "../contexts/FeedbackContext.jsx";
 import { useApiRequest } from "../hooks/useApiRequest.js";
 import { GEOLOCATION_STATUS, useGeolocation } from "../hooks/useGeolocation.js";
 import { useOnlineStatus } from "../hooks/useOnlineStatus.js";
@@ -64,12 +65,13 @@ function DuplicateRestaurant({ existingRestaurant }) {
 
 export default function RestaurantCreatePage() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { showMessage } = useFeedback();
   const isOnline = useOnlineStatus();
   const geolocation = useGeolocation();
   const cuisineStyles = useApiRequest((signal) => api.restaurants.cuisineStyles({ signal }), []);
   const [existingRestaurant, setExistingRestaurant] = useState(null);
+  const [createdRestaurant, setCreatedRestaurant] = useState(null);
+  // Created from the "+" flow, the screen offers to go on with that action.
+  const pendingAction = findActivityAction(searchParams.get("action"));
 
   const formik = useFormik({
     initialValues: { name: searchParams.get("name") ?? "", address: "", cuisineStyles: [], position: null },
@@ -85,10 +87,7 @@ export default function RestaurantCreatePage() {
           longitude: values.position.lng,
           cuisine_styles: values.cuisineStyles,
         });
-        showMessage(`¡Restaurante creado! ${restaurant.name} ya está disponible.`);
-        // Created from the "+" flow, it goes on to the action that was chosen.
-        const pendingAction = findActivityAction(searchParams.get("action"));
-        navigate(pendingAction ? pendingAction.path(restaurant.id) : `/restaurants/${restaurant.id}`, { replace: true });
+        setCreatedRestaurant(restaurant);
       } catch (error) {
         // Duplicates are detected by the backend, which names the existing
         // restaurant so the user can go there instead of being stuck.
@@ -121,6 +120,24 @@ export default function RestaurantCreatePage() {
   const showStylesError = Boolean(formik.submitCount && formik.errors.cuisineStyles);
   const showPositionError = Boolean(formik.submitCount && formik.errors.position);
 
+  if (createdRestaurant) {
+    const restaurantPath = `/restaurants/${createdRestaurant.id}`;
+    const viewRestaurant = { to: restaurantPath, label: "Ver ficha del restaurante" };
+    return (
+      <>
+        <TopBar title="Nuevo restaurante" showBack backTo={restaurantPath} />
+        <PublishedState
+          title="¡Restaurante creado!"
+          description={`${createdRestaurant.name} ya está disponible para que la comunidad lo descubra.`}
+          primaryAction={
+            pendingAction ? { to: pendingAction.path(createdRestaurant.id), label: pendingAction.title } : viewRestaurant
+          }
+          secondaryAction={pendingAction ? viewRestaurant : undefined}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <TopBar title="Nuevo restaurante" showBack />
@@ -139,6 +156,7 @@ export default function RestaurantCreatePage() {
             <FormLabel component="legend" sx={{ typography: "subtitle2", mb: 1 }}>
               Estilos de comida (elige uno o más)
             </FormLabel>
+            {cuisineStyles.status === "loading" ? <ChipsSkeleton /> : null}
             {cuisineStyles.status === "error" ? (
               <Alert severity="error">No pudimos cargar los estilos de comida.</Alert>
             ) : (

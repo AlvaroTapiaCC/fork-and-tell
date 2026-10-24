@@ -70,9 +70,11 @@ export function SessionProvider({ children }) {
     [loadSession],
   );
 
+  // `isNewAccount` sends the brand-new user to "¡Cuenta creada!" instead of
+  // straight to the feed (see PublicOnlyRoute).
   const register = useCallback(async (account) => {
     const newSession = await api.auth.register(account);
-    setSession({ status: SESSION_STATUS.AUTHENTICATED, user: newSession.user });
+    setSession({ status: SESSION_STATUS.AUTHENTICATED, user: newSession.user, isNewAccount: true });
   }, []);
 
   const logout = useCallback(async () => {
@@ -86,6 +88,7 @@ export function SessionProvider({ children }) {
       status: session.status,
       user: session.user,
       loggedOut: Boolean(session.loggedOut),
+      isNewAccount: Boolean(session.isNewAccount),
       login,
       register,
       logout,
