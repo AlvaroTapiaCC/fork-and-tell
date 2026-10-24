@@ -22,30 +22,31 @@ const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 const MAP_ID = "DEMO_MAP_ID";
 const SANTIAGO_CENTER = { lat: -33.4489, lng: -70.6693 };
 
-function MapUnavailable({ message }) {
+function MapUnavailable({ message, sx }) {
   return (
-    <Alert severity="warning" role="status">
+    <Alert severity="warning" role="status" sx={sx}>
       {message} Puedes seguir buscando restaurantes por nombre.
     </Alert>
   );
 }
 
-function MapLoadingGuard({ children }) {
+function MapLoadingGuard({ children, unavailableSx }) {
   const loadingStatus = useApiLoadingStatus();
   if (loadingStatus === APILoadingStatus.FAILED || loadingStatus === APILoadingStatus.AUTH_FAILURE) {
-    return <MapUnavailable message="No pudimos cargar Google Maps." />;
+    return <MapUnavailable message="No pudimos cargar Google Maps." sx={unavailableSx} />;
   }
   return children;
 }
 
-// Provides the Google Maps script once for the whole app.
-export function MapsProvider({ children }) {
+// Provides the Google Maps script once for the whole app. `unavailableSx`
+// lets a page keep its own controls clear of the fallback notice.
+export function MapsProvider({ children, unavailableSx }) {
   if (!GOOGLE_MAPS_API_KEY) {
-    return <MapUnavailable message="El mapa no está configurado en esta instalación." />;
+    return <MapUnavailable message="El mapa no está configurado en esta instalación." sx={unavailableSx} />;
   }
   return (
     <APIProvider apiKey={GOOGLE_MAPS_API_KEY} language="es" region="CL">
-      <MapLoadingGuard>{children}</MapLoadingGuard>
+      <MapLoadingGuard unavailableSx={unavailableSx}>{children}</MapLoadingGuard>
     </APIProvider>
   );
 }

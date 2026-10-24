@@ -8,7 +8,7 @@ import { useApiRequest } from "../../hooks/useApiRequest.js";
 import { LIST_STATUS, useCursorList } from "../../hooks/useCursorList.js";
 import { useOnlineStatus } from "../../hooks/useOnlineStatus.js";
 import { api } from "../../services/apiClient.js";
-import { errorMessage, formatHandle, formatRelativeTime } from "../../utils/format.js";
+import { errorMessage, formatCount, formatHandle, formatRelativeTime } from "../../utils/format.js";
 import { textFieldProps } from "../../utils/formik.js";
 import LoadMoreButton from "../common/LoadMoreButton.jsx";
 import { ErrorState, LoadingState } from "../common/StateView.jsx";
@@ -92,7 +92,7 @@ function Replies({ thread, onReply }) {
       {loadError ? <Alert severity="error">{errorMessage(loadError)}</Alert> : null}
       {hiddenCount > 0 ? (
         <Button size="small" onClick={loadMoreReplies} disabled={isLoading} sx={{ alignSelf: "flex-start" }}>
-          {isLoading ? "Cargando…" : `Ver ${hiddenCount} respuestas más`}
+          {isLoading ? "Cargando…" : `Ver ${formatCount(hiddenCount, "respuesta", "respuestas")} más`}
         </Button>
       ) : null}
     </Stack>

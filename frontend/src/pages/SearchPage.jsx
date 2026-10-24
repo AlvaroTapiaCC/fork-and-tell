@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "../components/common/State
 import TopBar from "../components/navigation/TopBar.jsx";
 import RestaurantListItem from "../components/restaurants/RestaurantListItem.jsx";
 import UserListItem from "../components/users/UserListItem.jsx";
+import { useSession } from "../contexts/SessionContext.jsx";
 import { LIST_STATUS, useCursorList } from "../hooks/useCursorList.js";
 import { useDebouncedValue } from "../hooks/useDebouncedValue.js";
 import { api } from "../services/apiClient.js";
@@ -103,6 +104,7 @@ function PeopleSearch({ term }) {
     [term],
   );
   const results = useCursorList(fetchPage, [term]);
+  const { user: viewer } = useSession();
 
   function setFollowing(handle, isFollowing) {
     results.setItems((people) =>
@@ -114,22 +116,29 @@ function PeopleSearch({ term }) {
     <SearchResults
       list={results}
       term={term}
-      renderItem={(person) => (
-        <UserListItem
-          key={person.id}
-          user={person}
-          action={
-            <FollowButton
-              size="small"
-              isFollowing={person.following}
-              label={formatHandle(person.handle)}
-              onFollow={() => api.users.follow(person.handle)}
-              onUnfollow={() => api.users.unfollow(person.handle)}
-              onChange={(isFollowing) => setFollowing(person.handle, isFollowing)}
-            />
-          }
-        />
-      )}
+      renderItem={(person) => {
+        // The search also finds the viewer, who cannot follow themselves.
+        const isViewer = person.id === viewer?.id;
+        return (
+          <UserListItem
+            key={person.id}
+            user={person}
+            secondaryText={isViewer ? `${person.name} · Tú` : undefined}
+            action={
+              isViewer ? null : (
+                <FollowButton
+                  size="small"
+                  isFollowing={person.following}
+                  label={formatHandle(person.handle)}
+                  onFollow={() => api.users.follow(person.handle)}
+                  onUnfollow={() => api.users.unfollow(person.handle)}
+                  onChange={(isFollowing) => setFollowing(person.handle, isFollowing)}
+                />
+              )
+            }
+          />
+        );
+      }}
       emptyState={
         <EmptyState
           icon={<SearchIcon fontSize="large" />}
@@ -166,7 +175,7 @@ export default function SearchPage() {
             </Tabs>
           )}
           <TextField
-            label={tab === SEARCH_TABS.PEOPLE ? "Handle" : "Nombre del restaurante"}
+            label={tab === SEARCH_TABS.PEOPLE ? "Handle (@usuario)" : "Nombre del restaurante"}
             placeholder={tab === SEARCH_TABS.PEOPLE ? "@usuario" : "Ej. La Picada"}
             value={term}
             onChange={(event) => setTerm(event.target.value)}

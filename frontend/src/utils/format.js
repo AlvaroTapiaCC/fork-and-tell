@@ -33,6 +33,11 @@ export function formatHandle(handle) {
   return `@${handle}`;
 }
 
+// "1 seguidor", "3 seguidores": the noun agrees with the count.
+export function formatCount(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 // ISO 3166 alpha-2 code to its flag emoji ("CL" → 🇨🇱): each letter maps to a
 // regional indicator symbol. Returns "" for anything that is not two letters.
 export function flagEmoji(countryCode) {

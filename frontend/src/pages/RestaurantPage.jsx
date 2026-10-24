@@ -16,6 +16,7 @@ import { useCursorList } from "../hooks/useCursorList.js";
 import { useRatingCriteria } from "../hooks/useRatingCriteria.js";
 import { api } from "../services/apiClient.js";
 import { toActivityItem } from "../utils/activity.js";
+import { formatCount } from "../utils/format.js";
 
 function Section({ title, children }) {
   return (
@@ -55,8 +56,9 @@ function RestaurantHeader({ restaurant, onFollowingChange }) {
         ))}
       </Stack>
       <Typography variant="caption" color="text.secondary">
-        {restaurant.counters.visits} visitas · {restaurant.counters.photos} fotos · {restaurant.counters.followers}{" "}
-        seguidores
+        {formatCount(restaurant.counters.visits, "visita", "visitas")} ·{" "}
+        {formatCount(restaurant.counters.photos, "foto", "fotos")} ·{" "}
+        {formatCount(restaurant.counters.followers, "seguidor", "seguidores")}
       </Typography>
     </Stack>
   );

@@ -1,10 +1,12 @@
-import { ImageList, ImageListItem, ImageListItemBar, Tab, Tabs, Typography } from "@mui/material";
+import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
+import { ImageList, ImageListItem, ImageListItemBar, Stack, Tab, Tabs, Typography } from "@mui/material";
 import { useCallback, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import { LIST_STATUS, useCursorList } from "../../hooks/useCursorList.js";
 import { api } from "../../services/apiClient.js";
 import { PHOTO_KINDS } from "../../utils/activity.js";
+import { formatCount } from "../../utils/format.js";
 import LoadMoreButton from "../common/LoadMoreButton.jsx";
 import { ErrorState, LoadingState } from "../common/StateView.jsx";
 import PhotoImage from "./PhotoImage.jsx";
@@ -43,7 +45,18 @@ export default function PhotoGallery({ restaurantId }) {
                 aspectRatio="1"
               />
               {photo.comments_count > 0 ? (
-                <ImageListItemBar subtitle={`${photo.comments_count} comentarios`} sx={{ borderRadius: "0 0 8px 8px" }} />
+                // An icon and the number fit the narrow thumbnail; the full
+                // phrase stays available to screen readers.
+                <ImageListItemBar
+                  subtitle={
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                      <ChatBubbleOutlineIcon sx={{ fontSize: 16 }} aria-hidden="true" />
+                      <span aria-hidden="true">{photo.comments_count}</span>
+                    </Stack>
+                  }
+                  aria-label={formatCount(photo.comments_count, "comentario", "comentarios")}
+                  sx={{ borderRadius: "0 0 8px 8px" }}
+                />
               ) : null}
             </ImageListItem>
           ))}
@@ -55,9 +68,22 @@ export default function PhotoGallery({ restaurantId }) {
 
   return (
     <>
-      <Tabs value={kind} onChange={(_event, newKind) => setKind(newKind)} variant="fullWidth" aria-label="Tipo de foto">
+      <Tabs
+        value={kind}
+        onChange={(_event, newKind) => setKind(newKind)}
+        variant="scrollable"
+        scrollButtons={false}
+        aria-label="Tipo de foto"
+      >
         {Object.values(PHOTO_KINDS).map((photoKind) => (
-          <Tab key={photoKind} value={photoKind} label={KIND_LABELS[photoKind]} />
+          // Tabs as wide as their labels: "Instalaciones" does not fit a
+          // third of a narrow phone, so the row scrolls instead of clipping.
+          <Tab
+            key={photoKind}
+            value={photoKind}
+            label={KIND_LABELS[photoKind]}
+            sx={{ minWidth: 0, px: 1.5, typography: "subtitle2" }}
+          />
         ))}
       </Tabs>
       {content}
