@@ -1,10 +1,12 @@
+import MyLocationIcon from "@mui/icons-material/MyLocation";
 import TuneIcon from "@mui/icons-material/Tune";
-import { Alert, Box, Fab, LinearProgress } from "@mui/material";
+import { Alert, Box, CircularProgress, Fab, LinearProgress } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import TopBar from "../components/navigation/TopBar.jsx";
 import RestaurantMap, { MapsProvider } from "../components/restaurants/RestaurantMap.jsx";
+import { GEOLOCATION_STATUS, useGeolocation } from "../hooks/useGeolocation.js";
 import { api, isAbortError } from "../services/apiClient.js";
 import { errorMessage } from "../utils/format.js";
 
@@ -69,6 +71,15 @@ function areaErrorMessage(error) {
 
 export default function MapPage() {
   const area = useRestaurantsInArea();
+  // Exploring works without the user's position; "Mi ubicación" only centers
+  // the map there, and a denied permission leaves the map free.
+  const geolocation = useGeolocation();
+  const locationProblem =
+    geolocation.status === GEOLOCATION_STATUS.DENIED
+      ? "No diste permiso de ubicación. Puedes seguir explorando el mapa libremente."
+      : geolocation.status === GEOLOCATION_STATUS.UNAVAILABLE
+        ? "No pudimos obtener tu ubicación. Puedes seguir explorando el mapa libremente."
+        : null;
 
   return (
     <>
@@ -79,12 +90,21 @@ export default function MapPage() {
         ) : null}
         <Box role="status" aria-live="polite" sx={{ position: "absolute", top: 8, left: 8, right: 72, zIndex: 1 }}>
           {area.error ? <Alert severity="warning">{areaErrorMessage(area.error)}</Alert> : null}
+          {locationProblem ? <Alert severity="info">{locationProblem}</Alert> : null}
           {area.isTruncated && !area.error ? (
             <Alert severity="info">Hay más restaurantes en esta zona. Acerca el mapa para verlos todos.</Alert>
           ) : null}
         </Box>
         <MapsProvider unavailableSx={{ pr: 8 }}>
-          <RestaurantMap restaurants={area.restaurants} onIdle={area.loadArea} height="calc(100dvh - 136px)" />
+          {/* The space between both bars: on an iPhone they also cover the
+              status bar and home indicator strips. */}
+          <RestaurantMap
+            restaurants={area.restaurants}
+            onIdle={area.loadArea}
+            userPosition={geolocation.position}
+            focusPosition={geolocation.position}
+            height="calc(100dvh - 136px - env(safe-area-inset-top) - env(safe-area-inset-bottom))"
+          />
         </MapsProvider>
         <Fab
           size="small"
@@ -95,6 +115,20 @@ export default function MapPage() {
           sx={{ position: "absolute", top: 8, right: 8 }}
         >
           <TuneIcon />
+        </Fab>
+        <Fab
+          size="small"
+          color="default"
+          aria-label="Centrar el mapa en mi ubicación"
+          onClick={geolocation.requestPosition}
+          disabled={geolocation.status === GEOLOCATION_STATUS.LOCATING}
+          sx={{ position: "absolute", top: 60, right: 8 }}
+        >
+          {geolocation.status === GEOLOCATION_STATUS.LOCATING ? (
+            <CircularProgress size={20} aria-hidden="true" />
+          ) : (
+            <MyLocationIcon />
+          )}
         </Fab>
       </Box>
     </>

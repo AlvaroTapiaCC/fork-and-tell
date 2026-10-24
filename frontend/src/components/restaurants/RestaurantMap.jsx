@@ -1,5 +1,5 @@
 import MyLocationIcon from "@mui/icons-material/MyLocation";
-import { Alert, Box, Link, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Link, Stack, Typography } from "@mui/material";
 import {
   APILoadingStatus,
   APIProvider,
@@ -8,11 +8,13 @@ import {
   Map,
   Pin,
   useApiLoadingStatus,
+  useMap,
 } from "@vis.gl/react-google-maps";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 import { cuisineStyleNames } from "../../utils/format.js";
+import { LoadingState } from "../common/StateView.jsx";
 
 // The key is public by design: it is bundled into the app and protected by
 // its HTTP referrer restriction in Google Cloud, not by being secret.
@@ -22,20 +24,55 @@ const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 const MAP_ID = "DEMO_MAP_ID";
 const SANTIAGO_CENTER = { lat: -33.4489, lng: -70.6693 };
 
-function MapUnavailable({ message, sx }) {
+function MapUnavailable({ message, sx, onRetry }) {
   return (
-    <Alert severity="warning" role="status" sx={sx}>
+    <Alert
+      severity="warning"
+      role="status"
+      sx={sx}
+      action={
+        onRetry ? (
+          <Button color="inherit" size="small" onClick={onRetry}>
+            Reintentar
+          </Button>
+        ) : null
+      }
+    >
       {message} Puedes seguir buscando restaurantes por nombre.
     </Alert>
   );
 }
 
+// The Google Maps script loads once; until then the map shows its own loading
+// state, and if it fails the user can retry. A failed script cannot be loaded
+// again in the same page, so retrying reloads the app.
 function MapLoadingGuard({ children, unavailableSx }) {
   const loadingStatus = useApiLoadingStatus();
   if (loadingStatus === APILoadingStatus.FAILED || loadingStatus === APILoadingStatus.AUTH_FAILURE) {
-    return <MapUnavailable message="No pudimos cargar Google Maps." sx={unavailableSx} />;
+    return (
+      <MapUnavailable
+        message="No pudimos cargar el mapa. Revisa tu conexión e inténtalo nuevamente."
+        sx={unavailableSx}
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
+  if (loadingStatus !== APILoadingStatus.LOADED) {
+    return <LoadingState label="Cargando mapa…" />;
   }
   return children;
+}
+
+// Moves the map to `position` whenever it changes, e.g. after "Mi ubicación".
+function FocusOn({ position }) {
+  const map = useMap();
+  useEffect(() => {
+    if (map && position) {
+      map.panTo(position);
+      map.setZoom(Math.max(map.getZoom() ?? 0, 15));
+    }
+  }, [map, position]);
+  return null;
 }
 
 // Provides the Google Maps script once for the whole app. `unavailableSx`
@@ -72,6 +109,7 @@ export default function RestaurantMap({
   defaultZoom = 14,
   height = 320,
   userPosition,
+  focusPosition,
   pickedPosition,
   onIdle,
   onMapClick,
@@ -114,6 +152,7 @@ export default function RestaurantMap({
             <Pin />
           </AdvancedMarker>
         ))}
+        <FocusOn position={focusPosition} />
         {userPosition ? (
           <AdvancedMarker position={userPosition} title="Tu ubicación">
             <MyLocationIcon color="secondary" />

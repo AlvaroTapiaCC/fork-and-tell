@@ -21,8 +21,11 @@ export default function AuthLayout({ title, showHeader = true, children }) {
         }}
       >
         {showHeader ? (
+          // Fixed at the top while the keyboard scrolls the form, so in a
+          // Safari tab the status bar (painted with theme-color) always sits
+          // on the same green as this bar.
           <AppBar
-            position="static"
+            position="sticky"
             elevation={0}
             sx={{ bgcolor: "appBar.main", color: "appBar.contrastText", pt: "env(safe-area-inset-top)" }}
           >
