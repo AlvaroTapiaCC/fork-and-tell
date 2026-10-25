@@ -31,10 +31,19 @@ async function loadActivePeople(viewerId, signal) {
 // What the people tab shows before a handle is typed. A convenience: a
 // failed load or an empty feed fall back to the usual hint.
 export default function ActiveInFeed({ fallback }) {
+  // Opened offline with no saved copy, the app does not know who the user is.
   const { user } = useSession();
-  const people = useApiRequest((signal) => loadActivePeople(user.id, signal), [user.id]);
+  const viewerId = user?.id;
+  const people = useApiRequest(
+    (signal) => (viewerId ? loadActivePeople(viewerId, signal) : Promise.resolve([])),
+    [viewerId],
+  );
 
-  if (people.status === REQUEST_STATUS.ERROR || (people.status === REQUEST_STATUS.SUCCESS && !people.data.length)) {
+  if (
+    !viewerId ||
+    people.status === REQUEST_STATUS.ERROR ||
+    (people.status === REQUEST_STATUS.SUCCESS && !people.data.length)
+  ) {
     return fallback;
   }
   const isLoading = people.status === REQUEST_STATUS.LOADING;
