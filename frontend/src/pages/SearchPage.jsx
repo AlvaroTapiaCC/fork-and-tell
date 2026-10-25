@@ -1,5 +1,5 @@
 import SearchIcon from "@mui/icons-material/Search";
-import { Box, Stack, Tab, Tabs, TextField } from "@mui/material";
+import { Box, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -8,6 +8,8 @@ import SearchResults from "../components/common/SearchResults.jsx";
 import { EmptyState } from "../components/common/StateView.jsx";
 import TopBar from "../components/navigation/TopBar.jsx";
 import RestaurantSearch from "../components/restaurants/RestaurantSearch.jsx";
+import RestaurantsHome from "../components/restaurants/RestaurantsHome.jsx";
+import ActiveInFeed from "../components/users/ActiveInFeed.jsx";
 import UserListItem from "../components/users/UserListItem.jsx";
 import { useSession } from "../contexts/SessionContext.jsx";
 import { useCursorList } from "../hooks/useCursorList.js";
@@ -17,6 +19,12 @@ import { formatHandle } from "../utils/format.js";
 import { emptyPage, MINIMUM_TERM_LENGTH } from "../utils/search.js";
 
 const SEARCH_TABS = Object.freeze({ RESTAURANTS: "restaurants", PEOPLE: "people" });
+
+const SHORT_TERM_HINT = (
+  <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+    Escribe al menos {MINIMUM_TERM_LENGTH} caracteres para buscar.
+  </Typography>
+);
 
 function PeopleSearch({ term }) {
   const fetchPage = useCallback(
@@ -37,6 +45,7 @@ function PeopleSearch({ term }) {
     <SearchResults
       list={results}
       term={term}
+      shortTermHint={<ActiveInFeed fallback={SHORT_TERM_HINT} />}
       renderItem={(person) => {
         // The search also finds the viewer, who cannot follow themselves.
         const isViewer = person.id === viewer?.id;
@@ -87,7 +96,7 @@ export default function SearchPage() {
       <TopBar title="Buscar" />
       <Box sx={{ p: 2 }}>
         <Stack spacing={2}>
-          <Tabs value={tab} onChange={changeTab} aria-label="Qué buscar">
+          <Tabs value={tab} onChange={changeTab} variant="fullWidth" aria-label="Qué buscar">
             <Tab label="Restaurantes" value={SEARCH_TABS.RESTAURANTS} />
             <Tab label="Personas" value={SEARCH_TABS.PEOPLE} />
           </Tabs>
@@ -102,7 +111,7 @@ export default function SearchPage() {
           {tab === SEARCH_TABS.PEOPLE ? (
             <PeopleSearch term={debouncedTerm} />
           ) : (
-            <RestaurantSearch term={debouncedTerm} />
+            <RestaurantSearch term={debouncedTerm} shortTermHint={<RestaurantsHome />} hintOffersCreate />
           )}
         </Stack>
       </Box>

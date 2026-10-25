@@ -12,12 +12,14 @@ import RestaurantListItem from "./RestaurantListItem.jsx";
 
 // Restaurants by name, used by Buscar and by "¿Dónde estás?". `restaurantPath`
 // decides where a result leads; `createSearch` is appended to the creation
-// form's URL so it can come back to the same flow.
+// form's URL so it can come back to the same flow. When `shortTermHint`
+// brings its own "Crear restaurante" (`hintOffersCreate`), it is not repeated.
 export default function RestaurantSearch({
   term,
   restaurantPath = (restaurant) => `/restaurants/${restaurant.id}`,
   createSearch = "",
   shortTermHint,
+  hintOffersCreate = false,
 }) {
   const fetchPage = useCallback(
     ({ cursor, signal }) =>
@@ -50,7 +52,7 @@ export default function RestaurantSearch({
         }
       />
       {/* Creating is offered before searching too, not only after a miss. */}
-      {results.items.length > 0 || term.length < MINIMUM_TERM_LENGTH ? (
+      {results.items.length > 0 || (term.length < MINIMUM_TERM_LENGTH && !hintOffersCreate) ? (
         <Button variant="contained" component={RouterLink} to={createPath}>
           Crear restaurante
         </Button>
