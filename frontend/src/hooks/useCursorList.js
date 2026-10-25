@@ -66,6 +66,17 @@ export function useCursorList(fetchPage, dependencies) {
   }, [fetchPage, list.nextCursor, isLoadingMore]);
 
   const reload = useCallback(() => setReloadCount((count) => count + 1), []);
+  // Fetches the first page again but keeps showing the current items until it
+  // arrives (pull-to-refresh), unlike `reload`, which starts from loading. On
+  // failure the items stay and the error is thrown to the caller.
+  const refresh = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const page = await fetchPage({ cursor: null, signal: controller.signal });
+    setList({ key: listKey, status: LIST_STATUS.READY, items: page.items, nextCursor: page.next_cursor, error: null });
+    return page;
+  }, [fetchPage, listKey]);
   const setItems = useCallback(
     (update) => setList((current) => ({ ...current, items: update(current.items) })),
     [],
@@ -80,5 +91,6 @@ export function useCursorList(fetchPage, dependencies) {
     isLoadingMore,
     loadMore,
     reload,
+    refresh,
   };
 }

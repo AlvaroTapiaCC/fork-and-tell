@@ -6,6 +6,7 @@ import { BottomNavigation, BottomNavigationAction, Paper } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useSession } from "../../contexts/SessionContext.jsx";
+import { REFRESH_FEED_EVENT } from "../../utils/events.js";
 
 function sectionOf(pathname, ownProfilePath) {
   if (pathname.startsWith("/search")) {
@@ -44,7 +45,14 @@ export default function BottomNav() {
       <BottomNavigation
         showLabels
         value={sectionOf(pathname, ownProfilePath)}
-        onChange={(_event, path) => navigate(path)}
+        onChange={(_event, path) => {
+          // Tapping "Feed" while on the feed refreshes it instead.
+          if (path === "/" && pathname === "/") {
+            window.dispatchEvent(new Event(REFRESH_FEED_EVENT));
+            return;
+          }
+          navigate(path);
+        }}
         sx={{ bgcolor: "appBar.main", height: 72 }}
       >
         <BottomNavigationAction label="Feed" value="/" icon={<HomeIcon />} sx={navigationActionSx} />

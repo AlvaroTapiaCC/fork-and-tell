@@ -224,6 +224,7 @@ frontend/src/
   * Usa URLs relativas `/api/v1/...` y `credentials: "include"`, y distingue errores de red de respuestas HTTP (`ApiError.kind`).
   * Los hooks `useApiRequest` y `useCursorList` cancelan la solicitud con `AbortController` al desmontar o al cambiar de dependencias, y guardan cada respuesta con la clave de la solicitud que la produjo. Una respuesta tardía nunca reescribe una vista que ya cambió, y nunca se muestran datos de la vista anterior.
   * No se agregó una biblioteca de datos: el caso cabe en dos hooks pequeños y la cancelación queda explícita.
+  * El feed se actualiza deslizando hacia abajo desde arriba, o tocando «Feed» en la barra inferior estando en el feed. El refresco mantiene las publicaciones en pantalla hasta que llegan las nuevas, actualiza la copia offline y no se intenta sin conexión.
   * Lo que tarda en cargar se reserva con esqueletos de su misma forma (`Skeletons.jsx`: filas, chips, portada), para que nada aparezca de golpe ni haga saltar la página.
 * **Formularios:** Formik + Yup, lo visto en clase. Cada formulario declara un esquema con las mismas reglas del backend, muestra los errores por campo y deshabilita el envío mientras la solicitud está en curso o sin conexión.
 * **Componentes reutilizados:**
@@ -301,7 +302,7 @@ docker compose --profile test down --remove-orphans
 # 349 passed
 
 # Frontend
-cd frontend && npm test     # 7 archivos, 32 pruebas
+cd frontend && npm test     # 8 archivos, 36 pruebas
 cd frontend && npm run lint # sin errores ni advertencias
 cd frontend && npm run build
 ```
@@ -312,7 +313,8 @@ Las pruebas del backend agregadas por el grupo cubren:
 * El seed de vitrina (sección 3.1).
 
 Las del frontend cubren el cliente HTTP, el controlador de push (incluido el
-iPhone sin instalar), la cancelación de `useCursorList`, componentes, la
+iPhone sin instalar), la cancelación y el refresco de `useCursorList`, el
+gesto de deslizar para actualizar, componentes, la
 pantalla de error de una vista (que vuelve al inicio sin recargar) y los
 formatos (plurales, banderas, estilos de comida).
 

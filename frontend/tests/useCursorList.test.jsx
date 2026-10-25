@@ -57,3 +57,32 @@ test("changing the dependencies shows the new list as loading, never the old ite
   expect(result.current.status).toBe(LIST_STATUS.LOADING);
   expect(result.current.items).toEqual([]);
 });
+
+test("refresh keeps the current items on screen until the new page arrives", async () => {
+  let resolveRefresh;
+  let calls = 0;
+  const fetchPage = () => {
+    calls += 1;
+    if (calls === 1) {
+      return Promise.resolve({ items: [{ id: 1 }], next_cursor: null });
+    }
+    return new Promise((resolve) => {
+      resolveRefresh = resolve;
+    });
+  };
+  const { result } = renderHook(() => useCursorList(fetchPage, []));
+  await waitFor(() => expect(result.current.status).toBe(LIST_STATUS.READY));
+
+  let refreshing;
+  act(() => {
+    refreshing = result.current.refresh();
+  });
+  expect(result.current.status).toBe(LIST_STATUS.READY);
+  expect(result.current.items.map((item) => item.id)).toEqual([1]);
+
+  await act(async () => {
+    resolveRefresh({ items: [{ id: 2 }, { id: 1 }], next_cursor: null });
+    await refreshing;
+  });
+  expect(result.current.items.map((item) => item.id)).toEqual([2, 1]);
+});

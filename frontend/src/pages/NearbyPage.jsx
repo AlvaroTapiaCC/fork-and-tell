@@ -28,7 +28,7 @@ const DEFAULT_RADIUS_METERS = 3000;
 // The backend caps a nearby search at fifty kilometers.
 const MAX_RADIUS_METERS = 50000;
 
-function LocationRequired({ geolocation }) {
+function LocationRequired({ geolocation, onRequest }) {
   if (geolocation.status === GEOLOCATION_STATUS.DENIED || geolocation.status === GEOLOCATION_STATUS.UNAVAILABLE) {
     return (
       <Alert
@@ -50,7 +50,7 @@ function LocationRequired({ geolocation }) {
     <Button
       variant="contained"
       startIcon={<MyLocationIcon />}
-      onClick={geolocation.requestPosition}
+      onClick={onRequest}
       disabled={geolocation.status === GEOLOCATION_STATUS.LOCATING}
     >
       {geolocation.status === GEOLOCATION_STATUS.LOCATING ? "Buscando tu ubicación…" : "Usar mi ubicación"}
@@ -165,7 +165,15 @@ export default function NearbyPage() {
               Aplicar filtros
             </Button>
           ) : (
-            <LocationRequired geolocation={geolocation} />
+            // The first search uses what is chosen when the location is
+            // requested, not the defaults the page started with.
+            <LocationRequired
+              geolocation={geolocation}
+              onRequest={() => {
+                setAppliedFilters({ radius, cuisineStyles: selectedStyles });
+                geolocation.requestPosition();
+              }}
+            />
           )}
           {geolocation.position ? <NearbyResults position={geolocation.position} filters={appliedFilters} /> : null}
         </Stack>
