@@ -1,8 +1,5 @@
 # Entrega 3: Fork & Tell, frontend en React
 
-> Antes de entregar, completen los campos marcados con `TODO`: las evidencias
-> y las herramientas de IA que haya usado cada integrante.
-
 ## 1. Aplicación e integrantes
 
 * **Aplicación:** Fork & Tell. Grupo 18.
@@ -287,11 +284,15 @@ El emisor de la entrega 2 recorría todas las suscripciones. Ahora:
 
 ## 10. Evidencia
 
-TODO. Agreguen capturas o un video público de:
+Las capturas están en esta carpeta pública de Google Drive:
+<https://drive.google.com/drive/folders/1g_Z8vye9m_OlI4EpaycQ0UL0af2b7Ggb?usp=sharing>
 
-1. La PWA instalada desde <https://grupo18.4203.iccuandes.org/> en el iPhone 15 Pro (iOS 26.6.1, Safari 26.6.1).
-2. La operación offline: el feed con el aviso «Sin conexión: puedes consultar lo guardado, pero no publicar».
-3. Una notificación dirigida recibida con la app cerrada, y la vista que abre al tocarla.
+Se tomaron en el iPhone 15 Pro (iOS 26.6.1), con la PWA instalada desde
+<https://grupo18.4203.iccuandes.org/> con Safari 26.6.1, y muestran:
+
+1. **La aplicación instalada:** el ícono de Fork & Tell en la pantalla de inicio y la aplicación abierta a pantalla completa en el feed.
+2. **La operación offline:** la aplicación se cerró, se activó el modo avión y se volvió a abrir; el feed persistido se consulta en modo de solo lectura, con los avisos «Sin conexión» y «Estás viendo una copia guardada…».
+3. **Una notificación dirigida con la aplicación cerrada:** `@demo2` registró una visita pública; `@demo`, que la sigue, recibió el aviso con la aplicación cerrada, y al tocarlo se abrió esa visita.
 
 ## 11. Pruebas
 
@@ -349,12 +350,18 @@ Google Maps en pruebas automatizadas.
 
 ## 13. Uso de inteligencia artificial generativa
 
-* **Claude Code (Anthropic):**
+Ambos integrantes usaron **Claude Code (Anthropic) con el modelo Claude Opus 5.5**:
+
+* **Entrega inicial (Erik):**
   * Planificación de la entrega a partir del enunciado.
-  * Lectura del Figma mediante su MCP: pantallas y tokens del theme, y la comparación pantalla por pantalla con la app implementada.
-  * Implementación del frontend en React, del emisor de push dirigido y del seed de vitrina, incluida la búsqueda de fotografías con licencia libre en Wikimedia Commons.
-  * Pruebas unitarias y de navegador, diagnóstico de errores encontrados al probar en el iPhone, y redacción de este documento.
-  * Las decisiones de diseño y de alcance las tomó el grupo durante el trabajo, a partir de las pruebas de sus integrantes en el dispositivo.
-* TODO: otras herramientas usadas por el grupo y su finalidad.
+  * Lectura del Figma mediante su MCP: pantallas y tokens del theme.
+  * Migración del frontend a React con MUI, el theme y el emisor de push dirigido.
+  * Pruebas unitarias y de navegador, y la primera versión de este documento.
+* **Revisión y cierre (Alvaro):**
+  * Comparación pantalla por pantalla con el Figma, mediante su MCP, y corrección de las diferencias.
+  * Diagnóstico y corrección de los errores encontrados al probar en el iPhone (layout de MUI 9, barra de estado, recarga en la primera visita, uso sin conexión), y mejoras de flujo y de carga.
+  * El seed de vitrina, incluida la búsqueda de fotografías con licencia libre en Wikimedia Commons.
+  * Una prueba automatizada de navegador sobre el stack local, y la actualización de este documento.
+* Las decisiones de diseño y de alcance las tomó el grupo durante el trabajo, a partir de las pruebas de sus integrantes en el dispositivo.
 
 El grupo revisó el código entregado y responde por él.
