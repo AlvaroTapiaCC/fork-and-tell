@@ -383,7 +383,26 @@ def seed(storage: MediaStorage | None = None, *, enabled: bool | None = None) ->
         for storage_key in stored_keys:
             storage.delete(storage_key)
         raise
-    return users_changed or styles_changed or restaurants_changed or feed_changed
+    # Extensión del grupo: la comunidad de vitrina, en su propia transacción
+    # para no acercar la de los datos docentes a los límites de DSQL. Solo
+    # inserta lo que falta, igual que el resto del seed.
+    showcase_changed = False
+    if settings.seed_showcase_data:
+        from app.db.showcase import seed_showcase
+
+        showcase_keys: list[str] = []
+        try:
+            with engine.begin() as connection:
+                showcase_changed = seed_showcase(
+                    connection, storage, showcase_keys, user_ids, restaurant_ids
+                )
+        except Exception:
+            for storage_key in showcase_keys:
+                storage.delete(storage_key)
+            raise
+    return (
+        users_changed or styles_changed or restaurants_changed or feed_changed or showcase_changed
+    )
 
 
 if __name__ == "__main__":
