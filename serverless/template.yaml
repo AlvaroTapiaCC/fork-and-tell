@@ -516,6 +516,29 @@ Resources:
       RouteKey: GET /api/v1/countries
       AuthorizationType: NONE
       Target: !Sub 'integrations/${AccountsIntegration}'
+  # Extensión del grupo: suscripciones Web Push en la función de cuentas, con
+  # las mismas rutas y métodos que registra accounts.py (app/api/push.py).
+  PushPublicKeyRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: GET /api/v1/push/public-key
+      AuthorizationType: NONE
+      Target: !Sub 'integrations/${AccountsIntegration}'
+  PushSubscribeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: POST /api/v1/push/subscriptions
+      AuthorizationType: NONE
+      Target: !Sub 'integrations/${AccountsIntegration}'
+  PushUnsubscribeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: DELETE /api/v1/push/subscriptions
+      AuthorizationType: NONE
+      Target: !Sub 'integrations/${AccountsIntegration}'
   PhotoUploadRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:

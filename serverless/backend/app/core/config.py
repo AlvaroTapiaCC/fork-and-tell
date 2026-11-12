@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # application without registering. The seed only inserts missing fixtures,
     # so it stays available outside development.
     seed_demo_data: bool = False
+    # Comunidad de vitrina del grupo (app/db/showcase.py), sobre los datos
+    # docentes. Solo la usa el mantenimiento local: SEED_SHOWCASE_DATA=true.
+    seed_showcase_data: bool = False
     media_storage_backend: MediaStorageBackend = MediaStorageBackend.LOCAL
     media_local_path: Path = Path("var/media")
     # HTTP API entrega archivos base64 dentro del evento síncrono de Lambda.
@@ -47,6 +50,11 @@ class Settings(BaseSettings):
     media_presigned_url_expiration_seconds: int = Field(default=300, ge=1, le=3600)
     notifications_enabled: bool = False
     notifications_function_name: str | None = None
+    # Web Push del grupo. La pública llega a la función de cuentas (la entrega
+    # al cliente) y al emisor; la privada, solo al emisor (template.yaml).
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str | None = None
     model_config = SettingsConfigDict(extra="ignore")
 
     @field_validator("media_s3_bucket", "media_s3_region", mode="before")
