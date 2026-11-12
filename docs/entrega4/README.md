@@ -108,7 +108,7 @@ La base serverless trae el backend docente de la entrega 3 adaptado a Lambda y D
 ### 4.3 Datos iniciales
 
 * El primer `deploy` carga los datos de demostración del curso (`app/db/fixtures.py`). Las actualizaciones no los vuelven a cargar.
-* La vitrina del grupo se agrega con `database --seed` y `SEED_SHOWCASE_DATA=true` (sección 6.4). Solo inserta lo que falta, en una transacción separada de los datos docentes para no acercarse a los límites de una transacción de DSQL.
+* La vitrina del grupo ([`showcase.py`](../../serverless/backend/app/db/showcase.py)) se agrega con `database --seed` y `SEED_SHOWCASE_DATA=true` (sección 6.4). Solo inserta lo que falta, en una transacción separada de los datos docentes para no acercarse a los límites de una transacción de DSQL. Sus fotografías son de Wikimedia Commons, con licencias libres; autor, licencia y fuente de cada una están en [`CREDITS.md`](../../serverless/backend/app/db/assets/showcase/CREDITS.md).
 * Las fotos de los datos iniciales se suben al bucket de fotografías; sus metadatos quedan en DSQL.
 
 ## 5. Emisor Web Push
@@ -116,7 +116,7 @@ La base serverless trae el backend docente de la entrega 3 adaptado a Lambda y D
 ### 5.1 Integración con la Lambda emisora
 
 * `notifications.handler` valida el evento con `NotificationEvent` de la base. Si `NOTIFICATIONS_ENABLED` no es `true`, responde `disabled` sin conectarse a DSQL.
-* `push_delivery.deliver`:
+* [`push_delivery.deliver`](../../serverless/backend/app/push_delivery.py):
   * carga solo las suscripciones de los destinatarios (`user_id IN recipients`);
   * arma el payload `{title, body, type, id, url}`, con la ruta de la actividad en la PWA (`/visits/{id}`, `/evaluations/{id}` o `/photos/{primera foto del grupo}`);
   * envía a todas las suscripciones en paralelo, con hasta 8 hilos;
@@ -128,7 +128,7 @@ La base serverless trae el backend docente de la entrega 3 adaptado a Lambda y D
 
 El monolito usaba `pywebpush`, pero esa biblioteca depende de `http-ece`, que **solo se publica como código fuente**. El empaquetado de la base instala exclusivamente *wheels* para Linux (`--only-binary=:all:`), así que `pywebpush` no se puede incluir en la Lambda.
 
-`app/webpush.py` implementa lo mismo con `cryptography`, que sí tiene *wheels*:
+[`app/webpush.py`](../../serverless/backend/app/webpush.py) implementa lo mismo con `cryptography`, que sí tiene *wheels*:
 
 * **Cifrado del mensaje (RFC 8291, `aes128gcm`):** ECDH entre un par efímero y la clave `p256dh` de la suscripción, HKDF con el secreto `auth`, y AES-128-GCM con un solo registro.
 * **VAPID (RFC 8292):** un JWT ES256 con `aud` igual al origen del servicio push, `exp` de 12 horas y `sub` con el contacto del grupo, más la clave pública en la cabecera `Authorization: vapid t=..., k=...`.
@@ -271,25 +271,51 @@ PENDIENTE: completar con los resultados sobre el despliegue en AWS, desde la PWA
 
 ### 7.1 Diecisiete épicas
 
-PENDIENTE: tabla con cada épica y su resultado en el nuevo despliegue.
+Mismas rutas de la entrega 3. La columna «Funciones» indica qué Lambdas atienden la épica en este despliegue; «Emisor» marca las que producen avisos.
+
+| # | Épica | Ruta | Funciones | Resultado |
+| --- | --- | --- | --- | --- |
+| 1 | Registro e inicio de sesión | `/welcome`, `/register`, `/account-created`, `/login` | Cuentas | PENDIENTE |
+| 2 | Perfil de usuario | `/users/:handle` | Cuentas, Fotografías | PENDIENTE |
+| 3 | Buscar o crear un restaurante | `/search`, `/restaurants/new` | Dominio | PENDIENTE |
+| 4 | Explorar en el mapa | `/map` | Dominio | PENDIENTE |
+| 5 | Estilo de comida y cercanía | `/nearby` | Dominio | PENDIENTE |
+| 6 | Ver un restaurante | `/restaurants/:id` | Dominio, Fotografías | PENDIENTE |
+| 7 | Check-in | `/restaurants/:id/check-in`, `/visits/:id` | Dominio, Emisor | PENDIENTE |
+| 8 | Foto de un plato | `/restaurants/:id/photos/new?kind=dish`, `/photos/:id` | Fotografías, Emisor | PENDIENTE |
+| 9 | Fotos del menú o las instalaciones | `/restaurants/:id/photos/new?kind=menu` | Fotografías, Emisor | PENDIENTE |
+| 10 | Reseñar un plato | `/photos/:id/review`, `/reviews/:id` | Dominio | PENDIENTE |
+| 11 | Evaluar un restaurante | `/restaurants/:id/evaluate`, `/evaluations/:id` | Dominio, Fotografías, Emisor | PENDIENTE |
+| 12 | Buscar usuarios | `/search?tab=people` | Cuentas | PENDIENTE |
+| 13 | Seguir usuarios | `/users/:handle`, resultados de búsqueda | Cuentas | PENDIENTE |
+| 14 | Seguir restaurantes | `/restaurants/:id` | Dominio | PENDIENTE |
+| 15 | Feed | `/` | Dominio, Fotografías | PENDIENTE |
+| 16 | Visitas de personas conocidas | bloque en `/restaurants/:id` | Dominio | PENDIENTE |
+| 17 | Comentar fotografías | `/photos/:id`, `/reviews/:id` | Dominio | PENDIENTE |
 
 ### 7.2 Verificación mínima
 
-| # | Verificación | Resultado |
-| --- | --- | --- |
-| 1 | Frontend por CloudFront con HTTPS; el bucket no es accesible directamente | PENDIENTE |
-| 2 | API en el mismo origen, rutas hacia la función correcta, sin depender del monolito | PENDIENTE |
-| 3 | Registro, login, operaciones protegidas en las distintas funciones y logout | PENDIENTE |
-| 4 | Las diecisiete épicas (7.1) | PENDIENTE |
-| 5 | Actividades y fotos privadas no accesibles para otra cuenta, ni por la API ni por el bucket | PENDIENTE |
-| 6 | Instalación desde CloudFront, recarga de una ruta interna y feed sin conexión al reabrir | PENDIENTE |
-| 7 | Contenido offline separado por usuario y borrado al cerrar sesión | PENDIENTE |
-| 8 | Notificación con la PWA cerrada que abre la actividad | PENDIENTE |
-| 9 | Sin aviso por actividad privada, propia o sin seguimiento; un solo aviso si se sigue al autor y al restaurante | PENDIENTE |
-| 10 | Una suscripción inválida no bloquea las demás ni revierte la actividad, y se ve en los registros | PENDIENTE |
-| 11 | Una actualización conserva URL, datos, fotos y suscripciones, y siguen llegando avisos | PENDIENTE |
-| 12 | El monolito sigue disponible | PENDIENTE |
-| 13 | Pruebas y documentación (secciones 6 y 8) | PENDIENTE |
+Se usaron dos cuentas y dos instalaciones independientes: la PWA instalada en el iPhone (`@demo`, receptora) y PENDIENTE: segunda instalación (`@demo2`, autora).
+
+| # | Escenario | Cómo se comprobó | Resultado |
+| --- | --- | --- | --- |
+| 1 | El frontend se obtiene por CloudFront con HTTPS y el bucket no es accesible directamente | PENDIENTE | PENDIENTE |
+| 2 | La API usa el mismo origen, cada ruta llega a su función y no depende del monolito | PENDIENTE | PENDIENTE |
+| 3 | Registro, login, operaciones protegidas en las distintas funciones y logout | PENDIENTE | PENDIENTE |
+| 4 | Las diecisiete épicas funcionan (7.1) | PENDIENTE | PENDIENTE |
+| 5 | Actividades y fotos privadas no accesibles para otra cuenta, ni por la API ni por el bucket | PENDIENTE | PENDIENTE |
+| 6 | Instalación desde CloudFront, recarga de una ruta interna y feed sin conexión al reabrir | PENDIENTE | PENDIENTE |
+| 7 | Contenido offline separado por usuario y borrado al cerrar sesión | PENDIENTE | PENDIENTE |
+| 8 | Notificación con la PWA cerrada que abre la actividad | PENDIENTE | PENDIENTE |
+| 9 | Sin aviso por actividad privada, propia o sin seguimiento; un solo aviso si se sigue al autor y al restaurante | PENDIENTE | PENDIENTE |
+| 10 | Una suscripción inválida no bloquea las demás ni revierte la actividad, y se ve en los registros | PENDIENTE | PENDIENTE |
+| 11 | Una actualización conserva URL, datos, fotos y suscripciones, y siguen llegando avisos | PENDIENTE | PENDIENTE |
+| 12 | El monolito sigue disponible | PENDIENTE | PENDIENTE |
+| 13 | Las pruebas pasan y la documentación permite reproducir el despliegue (secciones 6 y 8) | PENDIENTE | PENDIENTE |
+
+Detalle de cómo se comprobaron algunos escenarios:
+
+* PENDIENTE.
 
 ## 8. Pruebas
 
@@ -348,7 +374,9 @@ El backend del monolito no se modificó en esta entrega; sus pruebas son las de 
 
 ## 9. Evidencia
 
-PENDIENTE: enlace a la carpeta de capturas o video, con:
+Las capturas están en esta carpeta pública de Google Drive: PENDIENTE.
+
+Se tomaron en el iPhone 15 Pro, con la PWA instalada desde la URL de CloudFront, y muestran:
 
 1. La aplicación instalada desde CloudFront.
 2. La consulta del feed sin conexión.
@@ -377,14 +405,17 @@ PENDIENTE: enlace a la carpeta de capturas o video, con:
 
 ## 12. Uso de inteligencia artificial generativa
 
-Se usó **Claude Code (Anthropic) con el modelo Claude Opus 5.5**:
+Se utilizó **Claude Code (Anthropic)**, un asistente de programación que trabaja sobre el repositorio, con el modelo **Claude Opus 5.5**.
 
-* **Planificación** de la entrega a partir del enunciado y de la guía de la base serverless.
-* **Configuración de AWS y Google Cloud.** Guía paso a paso para la cuenta, el usuario IAM, los presupuestos, la clave de Maps, y el diagnóstico de la región bloqueada y del error de DSQL. Las acciones en las consolas las hizo el integrante.
-* **Adaptación del backend.**
-  * Identificar las extensiones del grupo y trasladarlas a `serverless/`.
-  * Escribir el cifrado Web Push propio al descubrir que `pywebpush` no se podía empaquetar.
-  * Escribir las pruebas.
-* **Despliegue y verificación** con los scripts de la base, y redacción de este documento.
+* **Incorporación de la base (Erik):** PENDIENTE: confirmar si se usó IA al traer la base serverless al repositorio.
+* **Adaptación, despliegue e informe (Alvaro):**
+  * Planificación de la entrega a partir del enunciado y de la guía de la base serverless.
+  * Guía paso a paso para configurar AWS y Google Cloud: la cuenta, el usuario IAM, los presupuestos y la clave de Maps. También el diagnóstico de la región bloqueada y del error de DSQL. Las acciones en las consolas las hizo el integrante.
+  * Identificación de las extensiones del grupo y su traslado a `serverless/`.
+  * El cifrado Web Push propio, al descubrir que `pywebpush` no se podía empaquetar.
+  * Las pruebas automatizadas.
+  * El despliegue con los scripts de la base, la guía de la verificación manual y la redacción de este documento.
 
-El grupo revisó el código entregado y responde por él.
+### Responsabilidad del equipo
+
+El equipo revisó y aceptó cada cambio propuesto y decidió el alcance de la adaptación y la configuración de la cuenta. También ejecutó las pruebas y realizó personalmente la verificación manual en el iPhone, incluidas las capturas de evidencia. Los resultados de la sección 7 corresponden a esas ejecuciones. Cada integrante puede explicar los componentes entregados, la configuración de los servicios, los permisos utilizados y los cambios al código.
