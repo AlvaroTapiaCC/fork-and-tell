@@ -383,7 +383,10 @@ Resources:
       Architectures: [x86_64]
       Handler: notifications.handler
       Role: !GetAtt NotificationsRole.Arn
-      MemorySize: 256
+      # Grupo 18: con 256 MB (~1/7 de vCPU) importar cryptography, SQLAlchemy
+      # y el conector DSQL tomaba mas de los 15 s del timeout; la CPU de Lambda
+      # es proporcional a la memoria.
+      MemorySize: 1024
       # Menor que el timeout HTTP para devolver errores controlados al productor.
       Timeout: 15
       Code:

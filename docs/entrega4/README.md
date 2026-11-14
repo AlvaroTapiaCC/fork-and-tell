@@ -4,10 +4,10 @@
 
 * **Aplicación:** Fork & Tell. Grupo 18.
 * **Integrantes:** Erik Eckell Vasquez y Alvaro Tapia Cruz.
-* **Despliegue serverless (evaluado):** PENDIENTE: URL de CloudFront.
+* **Despliegue serverless (evaluado):** <https://d33z863fespbi8.cloudfront.net>, en la cuenta AWS de Alvaro, región `sa-east-1`.
 * **Despliegue monolítico (entrega 3, sigue disponible):** <https://grupo18.4203.iccuandes.org/>
 * **Plataforma declarada:** iOS, la misma de las entregas 2 y 3.
-  * **Dispositivo:** iPhone 15 Pro, iOS 26.6.1. PENDIENTE: confirmar versión al verificar.
+  * **Dispositivo:** iPhone 15 Pro, iOS 26.6.1.
   * **Navegador para instalar la PWA:** Safari (Compartir → Agregar a pantalla de inicio), desde la URL de CloudFront.
   * En iOS la app instalada no comparte sesión con Safari: hay que iniciar sesión dentro de la app.
 
@@ -123,6 +123,11 @@ La base serverless trae el backend docente de la entrega 3 adaptado a Lambda y D
   * espera a que terminen todos antes de retornar: el pool se cierra con `with`, así que no queda ningún envío pendiente después de la respuesta.
 * Cada envío lleva **TTL de 12 horas** y **`Urgency: high`**, igual que en la entrega 3, para que Apple entregue el aviso con la app cerrada.
 * El tiempo de espera por envío es de 5 s y se acorta si a la Lambda le queda poco tiempo; el emisor tiene 15 s, menos que las funciones que lo invocan.
+* **Memoria del emisor: 1024 MB en lugar de los 256 MB de la base** (`template.yaml`). En la primera verificación las notificaciones no llegaban.
+  * Los registros mostraban `Notification Lambda failed; activity remains saved` en dominio y fotografías, y `Status: timeout` en cada invocación del emisor, sin otra salida.
+  * La causa era la CPU. Lambda la asigna en proporción a la memoria, y con 256 MB (cerca de 1/7 de vCPU) importar `cryptography`, SQLAlchemy y el conector de DSQL tomaba más que los 15 s del límite. Con CPU completa, la misma importación toma unos 2 s, según se midió con el paquete desplegado en un contenedor Linux.
+  * Como una invocación que agota el tiempo descarta su entorno, cada aviso volvía a empezar desde cero.
+  * Con 1024 MB, el emisor importa en pocos segundos la primera vez y responde de inmediato en las siguientes.
 
 ### 5.2 Cifrado propio en lugar de pywebpush
 
@@ -171,6 +176,8 @@ Todo se hace desde un terminal local, con los scripts de la base y Python 3.14. 
    python scripts/deploy.py check
    ```
 
+3. Los scripts se ejecutan en una terminal **sin las variables del monolito**. La terminal integrada de VS Code carga el `.env` de la raíz del repositorio, y `deploy.py` pasa su entorno al mantenimiento de la base. Así, un valor del monolito como `MEDIA_MAX_UPLOAD_BYTES=10485760` hace fallar `update` en la preparación del esquema, después de CloudFormation y sin dañar el despliegue, porque la base serverless acepta como máximo 4 MiB por foto. Se usa una PowerShell fuera de VS Code, o se quitan esas variables antes de desplegar.
+
 ### 6.2 Variables y configuración (sin valores secretos)
 
 `serverless/config.local.json` (excluido de Git):
@@ -205,35 +212,57 @@ python -c "import base64;from cryptography.hazmat.primitives.asymmetric import e
 
 ### 6.3 Primer despliegue
 
-Como pide el enunciado, primero se desplegó la base docente sin modificar, desde una copia del commit que la incorporó (`git worktree add --detach ../grupo-18-base 11f2007`), con `notifications_enabled: false` y las claves VAPID vacías:
+Desde `serverless/`, con `notifications_enabled: true` y la clave pública en `config.local.json`:
 
 ```powershell
+$env:VAPID_PRIVATE_KEY = "<clave privada>"   # solo para habilitar el emisor por primera vez
+$env:SEED_SHOWCASE_DATA = "true"             # carga también la vitrina del grupo
 python scripts/deploy.py deploy
+Remove-Item Env:VAPID_PRIVATE_KEY, Env:SEED_SHOWCASE_DATA
 ```
 
-El script genera el build del frontend y los ZIP de las cuatro funciones, crea el stack de CloudFormation, prepara el esquema y los datos docentes, publica el frontend e invalida la caché de CloudFront. Al final muestra la URL de la aplicación.
+El script hace lo siguiente:
 
-PENDIENTE: resultado de la comprobación de la base (`/api/healthz`, login, consultas, fotos).
+1. Genera el build del frontend y los ZIP de las cuatro funciones.
+2. Crea el stack de CloudFormation.
+3. Prepara el esquema (15 tablas, 31 índices y los permisos de `app_user`) y carga los datos docentes y la vitrina.
+4. Publica el frontend e invalida la caché de CloudFront.
+5. Al final muestra la URL de la aplicación.
 
-### 6.4 Actualización con los componentes del grupo
+**Sin despliegue previo de la base sin modificar.** El enunciado recomienda desplegar primero la base sin cambios. Se preparó para hacerlo desde una copia del commit que la incorporó (`git worktree add --detach ../grupo-18-base 11f2007`). Sin embargo, la primera cuenta AWS no pudo crear recursos (sección 6.7), y la cuenta definitiva se obtuvo el mismo día de la entrega. Por eso se desplegó directamente la versión del grupo.
 
-Desde el repositorio, con `notifications_enabled: true` y la clave pública en `config.local.json`:
+Para separar los problemas de configuración de los de la adaptación, se comprobaron primero las operaciones provistas, antes de usar la app:
+
+* `/api/healthz` responde 200 por CloudFront.
+* Las rutas de React (`/feed`) devuelven `index.html`.
+* El feed sin sesión responde 401.
+* Con `@demo` funcionan el login, la sesión, el feed (20 entradas) y la foto de una entrada (redirige a una URL firmada de S3 que responde 200).
+* Los registros de las cuatro funciones no tienen errores.
+
+Después del primer despliegue se agregó la URL de CloudFront a las restricciones de sitios de la clave de Google Maps. Es una clave del grupo distinta de la del monolito, que no se modificó.
+
+### 6.4 Actualización
 
 ```powershell
-$env:VAPID_PRIVATE_KEY = "<clave privada>"   # solo esta vez
 python scripts/deploy.py update
-Remove-Item Env:VAPID_PRIVATE_KEY
+```
 
+Esto hace `update`:
+
+* Prepara de nuevo el código y el frontend.
+* Rechaza cualquier cambio que elimine o reemplace los buckets, el clúster DSQL o la distribución.
+* Aplica el esquema sin recargar los datos docentes.
+* Publica el frontend en orden: recursos, luego `index.html` y al final `sw.js`.
+
+Conserva la URL, los datos, las fotos, las suscripciones, el `JWT_SECRET` y las claves VAPID. Ya no hace falta `VAPID_PRIVATE_KEY`.
+
+Para agregar la vitrina a un despliegue que se creó sin ella (solo inserta lo que falta):
+
+```powershell
 $env:SEED_SHOWCASE_DATA = "true"
-python scripts/deploy.py database --seed     # agrega la vitrina, sin sobrescribir
+python scripts/deploy.py database --seed
 Remove-Item Env:SEED_SHOWCASE_DATA
 ```
-
-`update` prepara de nuevo el código y el frontend, rechaza cualquier cambio que elimine o reemplace los buckets, el clúster DSQL o la distribución, aplica el esquema sin recargar los datos docentes y publica el frontend en orden: recursos, luego `index.html` y al final `sw.js`.
-
-Las actualizaciones siguientes son solo `python scripts/deploy.py update`. Conservan la URL, los datos, las fotos, las suscripciones, el `JWT_SECRET` y las claves VAPID.
-
-Después del primer despliegue se agregó la URL de CloudFront a las restricciones de sitios de la clave de Google Maps. La clave del monolito es otra y no se modificó.
 
 ### 6.5 Estado, diagnóstico y eliminación
 
@@ -256,18 +285,27 @@ python scripts/deploy.py delete   # pide escribir <cuenta>/forkandtell-g18 para 
 
 ### 6.7 Incidentes con la cuenta AWS
 
-La cuenta se creó en noviembre de 2026 con el flujo nuevo de AWS, basado en *proyectos*. Antes de poder desplegar hubo que resolver tres cosas que no dependen del código:
+El despliegue evaluado está en una **segunda cuenta AWS**. La primera no pudo crear los recursos necesarios, por razones ajenas al código.
 
-1. **Región bloqueada.** La cuenta del proyecto queda dentro de una organización con una política de control de servicios (`AdvancedModeRegionRestrictionSecurityControlPolicy`) que solo permite `us-east-1`, `us-east-2` y `us-west-2`. Para usar `sa-east-1` hubo que:
+**Primera cuenta.** Se creó el 11 de noviembre de 2026 con el flujo nuevo de AWS, basado en *proyectos*, en el plan gratuito con créditos.
+
+1. **Región bloqueada.** La cuenta del proyecto queda dentro de una organización con una política de control de servicios (`AdvancedModeRegionRestrictionSecurityControlPolicy`). Esa política solo permite `us-east-1`, `us-east-2` y `us-west-2`. Para usar `sa-east-1` hubo que:
    1. pasar la cuenta del plan gratuito al pagado;
    2. activar las *advanced features* de la organización;
    3. agregar `sa-east-1` a la condición `RegionFloor` de esa política.
-2. **Aurora DSQL no crea clústeres.** Aun con la región habilitada, `CreateCluster` responde `Aurora DSQL can't create the cluster. Contact AWS Support`, tanto desde CloudFormation como directamente y tanto en `sa-east-1` como en `us-east-2`. Se descartaron las políticas de la organización (SCP y RCP), las cuotas y el rol de servicio de DSQL, y se abrió un caso en AWS Support. PENDIENTE: resolución.
-3. **Intentos fallidos.** Los stacks fallidos se eliminaron con `delete` y se comprobó que no quedaran recursos.
+2. **Aurora DSQL no creaba clústeres.** Aun con la región habilitada, `CreateCluster` respondía `Aurora DSQL can't create the cluster. Contact AWS Support`. Pasaba desde CloudFormation y en llamadas directas, en `sa-east-1` y en `us-east-2`. Se descartaron las políticas de la organización (SCP y RCP), las cuotas y el rol de servicio de DSQL.
+   * Se abrió un caso en AWS Support. Allí confirmaron que el servicio estaba desactivado en la cuenta y enviaron la solicitud de activación, con un plazo de hasta tres días, posterior a la entrega.
+3. **Plan B descartado.** Mientras se esperaba, se preparó una variante con RDS PostgreSQL en lugar de DSQL. Al intentar desplegarla, CloudFront rechazó la distribución con `Your account must be verified before you can add new CloudFront resources`. Eso mostró que la restricción era de la cuenta completa y no solo de DSQL. La variante no se entregó.
+4. **Limpieza.** Los stacks fallidos se eliminaron con `delete` y se comprobó que no quedaran recursos del despliegue.
+
+**Segunda cuenta.** Por recomendación del profesor, se creó el 13 de noviembre una cuenta nueva e independiente (sin organización), en el plan pagado desde el inicio. Se configuró con un usuario IAM de despliegue nuevo.
+
+* Antes de desplegar se comprobó que permitiera crear un clúster DSQL y un recurso de CloudFront. Ambos se crearon y se eliminaron de inmediato.
+* El despliegue completo resultó al primer intento.
 
 ## 7. Verificación
 
-PENDIENTE: completar con los resultados sobre el despliegue en AWS, desde la PWA instalada en el iPhone, con `@demo` y `@demo2` en dos instalaciones.
+Todo se verificó sobre el despliegue en AWS, desde la PWA instalada desde CloudFront en el iPhone 15 Pro (iOS 26.6.1), con `@demo` y `@demo2` en dos instalaciones. Las comprobaciones de infraestructura se hicieron además desde el computador, contra la misma URL y con los registros de CloudWatch.
 
 ### 7.1 Diecisiete épicas
 
@@ -275,47 +313,58 @@ Mismas rutas de la entrega 3. La columna «Funciones» indica qué Lambdas atien
 
 | # | Épica | Ruta | Funciones | Resultado |
 | --- | --- | --- | --- | --- |
-| 1 | Registro e inicio de sesión | `/welcome`, `/register`, `/account-created`, `/login` | Cuentas | PENDIENTE |
-| 2 | Perfil de usuario | `/users/:handle` | Cuentas, Fotografías | PENDIENTE |
-| 3 | Buscar o crear un restaurante | `/search`, `/restaurants/new` | Dominio | PENDIENTE |
-| 4 | Explorar en el mapa | `/map` | Dominio | PENDIENTE |
-| 5 | Estilo de comida y cercanía | `/nearby` | Dominio | PENDIENTE |
-| 6 | Ver un restaurante | `/restaurants/:id` | Dominio, Fotografías | PENDIENTE |
-| 7 | Check-in | `/restaurants/:id/check-in`, `/visits/:id` | Dominio, Emisor | PENDIENTE |
-| 8 | Foto de un plato | `/restaurants/:id/photos/new?kind=dish`, `/photos/:id` | Fotografías, Emisor | PENDIENTE |
-| 9 | Fotos del menú o las instalaciones | `/restaurants/:id/photos/new?kind=menu` | Fotografías, Emisor | PENDIENTE |
-| 10 | Reseñar un plato | `/photos/:id/review`, `/reviews/:id` | Dominio | PENDIENTE |
-| 11 | Evaluar un restaurante | `/restaurants/:id/evaluate`, `/evaluations/:id` | Dominio, Fotografías, Emisor | PENDIENTE |
-| 12 | Buscar usuarios | `/search?tab=people` | Cuentas | PENDIENTE |
-| 13 | Seguir usuarios | `/users/:handle`, resultados de búsqueda | Cuentas | PENDIENTE |
-| 14 | Seguir restaurantes | `/restaurants/:id` | Dominio | PENDIENTE |
-| 15 | Feed | `/` | Dominio, Fotografías | PENDIENTE |
-| 16 | Visitas de personas conocidas | bloque en `/restaurants/:id` | Dominio | PENDIENTE |
-| 17 | Comentar fotografías | `/photos/:id`, `/reviews/:id` | Dominio | PENDIENTE |
+| 1 | Registro e inicio de sesión | `/welcome`, `/register`, `/account-created`, `/login` | Cuentas | Cumple |
+| 2 | Perfil de usuario | `/users/:handle` | Cuentas, Fotografías | Cumple |
+| 3 | Buscar o crear un restaurante | `/search`, `/restaurants/new` | Dominio | Cumple |
+| 4 | Explorar en el mapa | `/map` | Dominio | Cumple |
+| 5 | Estilo de comida y cercanía | `/nearby` | Dominio | Cumple |
+| 6 | Ver un restaurante | `/restaurants/:id` | Dominio, Fotografías | Cumple |
+| 7 | Check-in | `/restaurants/:id/check-in`, `/visits/:id` | Dominio, Emisor | Cumple |
+| 8 | Foto de un plato | `/restaurants/:id/photos/new?kind=dish`, `/photos/:id` | Fotografías, Emisor | Cumple |
+| 9 | Fotos del menú o las instalaciones | `/restaurants/:id/photos/new?kind=menu` | Fotografías, Emisor | Cumple |
+| 10 | Reseñar un plato | `/photos/:id/review`, `/reviews/:id` | Dominio | Cumple |
+| 11 | Evaluar un restaurante | `/restaurants/:id/evaluate`, `/evaluations/:id` | Dominio, Fotografías, Emisor | Cumple |
+| 12 | Buscar usuarios | `/search?tab=people` | Cuentas | Cumple |
+| 13 | Seguir usuarios | `/users/:handle`, resultados de búsqueda | Cuentas | Cumple |
+| 14 | Seguir restaurantes | `/restaurants/:id` | Dominio | Cumple |
+| 15 | Feed | `/` | Dominio, Fotografías | Cumple |
+| 16 | Visitas de personas conocidas | bloque en `/restaurants/:id` | Dominio | Cumple |
+| 17 | Comentar fotografías | `/photos/:id`, `/reviews/:id` | Dominio | Cumple |
 
 ### 7.2 Verificación mínima
 
-Se usaron dos cuentas y dos instalaciones independientes: la PWA instalada en el iPhone (`@demo`, receptora) y PENDIENTE: segunda instalación (`@demo2`, autora).
+Se usaron dos cuentas y dos instalaciones independientes, cada una con la PWA instalada desde la URL de CloudFront:
+
+* el iPhone 15 Pro, con `@demo` (receptora);
+* un segundo teléfono, con `@demo2` (autora).
 
 | # | Escenario | Cómo se comprobó | Resultado |
 | --- | --- | --- | --- |
-| 1 | El frontend se obtiene por CloudFront con HTTPS y el bucket no es accesible directamente | PENDIENTE | PENDIENTE |
-| 2 | La API usa el mismo origen, cada ruta llega a su función y no depende del monolito | PENDIENTE | PENDIENTE |
-| 3 | Registro, login, operaciones protegidas en las distintas funciones y logout | PENDIENTE | PENDIENTE |
-| 4 | Las diecisiete épicas funcionan (7.1) | PENDIENTE | PENDIENTE |
-| 5 | Actividades y fotos privadas no accesibles para otra cuenta, ni por la API ni por el bucket | PENDIENTE | PENDIENTE |
-| 6 | Instalación desde CloudFront, recarga de una ruta interna y feed sin conexión al reabrir | PENDIENTE | PENDIENTE |
-| 7 | Contenido offline separado por usuario y borrado al cerrar sesión | PENDIENTE | PENDIENTE |
-| 8 | Notificación con la PWA cerrada que abre la actividad | PENDIENTE | PENDIENTE |
-| 9 | Sin aviso por actividad privada, propia o sin seguimiento; un solo aviso si se sigue al autor y al restaurante | PENDIENTE | PENDIENTE |
-| 10 | Una suscripción inválida no bloquea las demás ni revierte la actividad, y se ve en los registros | PENDIENTE | PENDIENTE |
-| 11 | Una actualización conserva URL, datos, fotos y suscripciones, y siguen llegando avisos | PENDIENTE | PENDIENTE |
-| 12 | El monolito sigue disponible | PENDIENTE | PENDIENTE |
-| 13 | Las pruebas pasan y la documentación permite reproducir el despliegue (secciones 6 y 8) | PENDIENTE | PENDIENTE |
+| 1 | El frontend se obtiene por CloudFront con HTTPS y el bucket no es accesible directamente | Se pidió la app por CloudFront y el mismo `index.html` directo al bucket del frontend (`https://<bucket>.s3.sa-east-1.amazonaws.com/index.html`). | Cumple: CloudFront responde 200 por HTTPS. El bucket responde 403 al archivo y al listado. |
+| 2 | La API usa el mismo origen, cada ruta llega a su función y no depende del monolito | Se hicieron login, feed y fotos por `https://<distribución>/api/v1/...` y se revisaron las invocaciones de cada función en CloudWatch. | Cumple: cuentas, dominio y fotografías registran sus invocaciones. La PWA solo usa rutas relativas `/api/v1`, sobre el mismo origen. |
+| 3 | Registro, login, operaciones protegidas en las distintas funciones y logout | Desde la PWA se registró una cuenta nueva, se inició sesión con `@demo` y se usaron operaciones de cada función: seguir (cuentas), publicar una visita (dominio) y subir una foto (fotografías). Luego se cerró sesión. Además, el feed sin sesión responde 401. | Cumple |
+| 4 | Las diecisiete épicas funcionan (7.1) | Recorrido completo de las épicas en la PWA instalada. | Cumple: las 17 funcionan igual que en la entrega 3 |
+| 5 | Actividades y fotos privadas no accesibles para otra cuenta, ni por la API ni por el bucket | `@demo` publicó una visita y una foto privadas. Se revisaron el feed, el perfil de `@demo` y la ficha del restaurante desde `@demo2`. Se pidió el archivo sin sesión a la API y directo al bucket de fotos. | Cumple: no aparecen para `@demo2`. La API responde 401 sin sesión y el bucket responde 403 al acceso directo. |
+| 6 | Instalación desde CloudFront, recarga de una ruta interna y feed sin conexión al reabrir | Se instaló desde Safari (Agregar a pantalla de inicio) y se abrió una actividad (`/visits/<id>`) recargándola. Luego se cerró la app, se activó el modo avión y se reabrió. | Cumple: la ruta interna carga, y sin conexión se muestra el feed guardado como copia que puede estar desactualizada, en modo de solo lectura. |
+| 7 | Contenido offline separado por usuario y borrado al cerrar sesión | Se cerró sesión con `@demo`, se entró con otra cuenta y se repitió la prueba sin conexión. | Cumple: la copia de `@demo` se borra al cerrar sesión y no aparece para la otra cuenta. |
+| 8 | Notificación con la PWA cerrada que abre la actividad | Con la PWA cerrada en el iPhone (`@demo`), `@demo2` publicó una visita pública desde el segundo teléfono. | Cumple: llegó la notificación y al tocarla se abrió la visita en el nuevo despliegue. |
+| 9 | Sin aviso por actividad privada, propia o sin seguimiento; un solo aviso si se sigue al autor y al restaurante | Desde `@demo2` se publicó una visita privada. `@demo` publicó una actividad propia. Una cuenta que `@demo` no sigue publicó en un restaurante que `@demo` no sigue. Por último, `@demo` siguió al restaurante (ya seguía a `@demo2`) y `@demo2` publicó ahí. | Cumple: no hubo aviso en los tres primeros casos, y en el último llegó uno solo. |
+| 10 | Una suscripción inválida no bloquea las demás ni revierte la actividad, y se ve en los registros | Se registró para `@demo`, junto a la del iPhone, una suscripción inventada en `web.push.apple.com`, con claves válidas en formato. Luego `@demo2` publicó una visita pública en Taza Central y se revisaron los registros del emisor en CloudWatch. Al final se dio de baja la suscripción inventada. | Cumple: la visita quedó guardada (`201`, y `GET` `200`) y el aviso llegó al iPhone. El registro muestra `Push delivery failed: host=web.push.apple.com status=400` y `Push delivery finished: type=visit subscriptions=2 sent=1 failed=1 removed=0`, sin endpoint completo ni claves. |
+| 11 | Una actualización conserva URL, datos, fotos y suscripciones, y siguen llegando avisos | Con el iPhone suscrito, se ejecutó `python scripts/deploy.py update`. Luego se abrió la PWA sin reinstalarla y `@demo2` publicó otra visita pública. | Cumple: la URL, los datos, las fotos y la sesión se conservan. No se recargaron los datos docentes y la notificación siguió llegando sin volver a suscribirse. |
+| 12 | El monolito sigue disponible | Se abrió <https://grupo18.4203.iccuandes.org/> y se consultaron `/healthz` y `/api/v1/countries`, después del despliegue serverless. | Cumple: responde 200. No se modificaron sus datos, su dominio ni su workflow. |
+| 13 | Las pruebas pasan y la documentación permite reproducir el despliegue (secciones 6 y 8) | Pruebas de la sección 8. El despliegue se hizo con los comandos de la sección 6. | Cumple: pasan las 34 pruebas del backend serverless y las 36 del frontend, y el lint queda sin errores. El build lo genera el propio `deploy`. |
 
 Detalle de cómo se comprobaron algunos escenarios:
 
-* PENDIENTE.
+* **Notificación dirigida (8):** la PWA estaba cerrada desde el selector de apps del iPhone, no solo en segundo plano. El aviso abre la ruta `/visits/<id>`, que CloudFront reescribe a `index.html` y React Router resuelve en el nuevo despliegue.
+* **Un solo aviso (9):** los destinatarios se calculan una vez por actividad y sin repetir usuarios (sección 2), así que seguir al autor y al restaurante produce un solo envío por instalación suscrita.
+* **Suscripción inválida (10):**
+  * Cada suscripción se envía por separado (sección 5.4), así que la inválida no impide la del iPhone.
+  * Si el servicio push responde `404` o `410`, el emisor la elimina. Si es otro error, la conserva y lo registra.
+  * La función de dominio recibe solo cantidades (`sent`, `failed`, `removed`) y responde normalmente: la actividad no se revierte.
+  * En la prueba, Apple respondió `400` (token de dispositivo inválido), no `404` ni `410`. Por eso el emisor conservó la suscripción (`removed=0`) y se dio de baja a mano. Es el comportamiento esperado: solo `404` y `410` indican con certeza que la suscripción ya no existe.
+  * Esa publicación tardó 12 s en responder. Coincidió con el arranque en frío de las funciones de dominio y emisora (sección 11). Con el emisor ya iniciado, una invocación directa responde en unos 0,1 s.
+* **Actualización (11):** `update` muestra en CloudFormation que no reemplaza ni elimina los buckets, el clúster DSQL ni la distribución. Conserva el `JWT_SECRET` y las claves VAPID, por lo que la sesión y la suscripción del iPhone siguen siendo válidas.
 
 ## 8. Pruebas
 
@@ -374,19 +423,37 @@ El backend del monolito no se modificó en esta entrega; sus pruebas son las de 
 
 ## 9. Evidencia
 
-Las capturas están en esta carpeta pública de Google Drive: PENDIENTE.
+Las capturas están en esta carpeta pública de Google Drive:
+<https://drive.google.com/drive/folders/1Se4yEzwr73DV30D_WhY0eaHi5nBIyU4B?usp=sharing>
 
-Se tomaron en el iPhone 15 Pro, con la PWA instalada desde la URL de CloudFront, y muestran:
+Se tomaron en el iPhone 15 Pro, con la PWA instalada desde la URL de CloudFront. No muestran secretos, cookies ni endpoints de suscripciones Push. Muestran:
 
-1. La aplicación instalada desde CloudFront.
-2. La consulta del feed sin conexión.
-3. Una notificación dirigida con la app cerrada que abre la actividad.
-4. Una actualización que conserva datos, fotos y suscripciones.
+1. **Instalación:** la aplicación instalada desde CloudFront, con su ícono en la pantalla de inicio y abierta en modo independiente.
+2. **Offline:** el feed sin conexión, identificado como copia guardada.
+3. **Notificación dirigida:** la notificación recibida con la app cerrada y la actividad que abre al tocarla.
+4. **Actualización:** después de un `update`, la misma URL con los datos, las fotos y la suscripción conservados, y una notificación posterior.
 
 ## 10. Costos y limpieza
 
-* El presupuesto de la cuenta tiene una alerta por correo. Los servicios se cobran por uso (Lambda, DSQL, CloudFront, S3, CloudWatch) y con el tráfico de la revisión el consumo esperado es bajo y queda cubierto por los créditos de la cuenta. PENDIENTE: consumo observado.
-* Los intentos fallidos se eliminaron con `delete` y se comprobó en São Paulo y Ohio que no quedaran stacks, funciones, clústeres, APIs ni buckets.
+* Los servicios se cobran por uso: Lambda, DSQL, CloudFront, S3 y CloudWatch. No se asumió que el uso fuera gratuito: se estimó el costo de un mes de revisión en `sa-east-1`, sin capa gratuita.
+  * La estimación se hizo en la calculadora oficial de AWS: <https://calculator.aws/#/estimate?id=c47f12ec7694357df82638fae8f71e5cbca8c139>.
+  * Aurora DSQL no está en la calculadora. Su línea se calculó con los precios oficiales de la API de precios de AWS para São Paulo: 0,00001 USD por DPU y 0,45 USD por GB-mes.
+
+  | Servicio | Supuesto mensual | USD/mes |
+  | --- | --- | --- |
+  | Lambda (4 funciones, x86) | 20.000 solicitudes, 4.000 GB-s en total | 0,07 |
+  | API Gateway (HTTP API) | 20.000 solicitudes | 0,03 |
+  | CloudFront | 2 GB a internet, 60.000 solicitudes HTTPS | 0,35 |
+  | S3 Standard (2 buckets) | 1 GB, 5.000 PUT y 60.000 GET | 0,11 |
+  | CloudWatch Logs | 0,5 GB ingeridos | 0,45 |
+  | Aurora DSQL | 200.000 DPU y 1 GB de almacenamiento | 2,45 |
+  | **Total** | | **3,46** |
+
+  El costo estimado es de unos 3,5 USD al mes. Los 100 USD en créditos de bienvenida de la cuenta lo cubren con holgura. Es una cota conservadora: CloudFront y DSQL incluyen cuotas gratuitas mensuales que no se descontaron.
+* La cuenta tiene un presupuesto mensual de costos (`forkandtell-mensual`) de 10 USD, con alerta por correo. Ese monto queda muy por encima del consumo esperado, así que una alerta indicaría un problema.
+* **Consumo observado:** la cuenta se creó el día de la entrega. Al cierre, la consola de facturación todavía estaba preparando los datos de costo y uso, que AWS muestra hasta 24 horas después de la primera visita. El consumo se seguirá revisando durante el período de evaluación, junto con las alertas del presupuesto.
+* En la primera cuenta, los intentos fallidos se eliminaron con `delete`. Se comprobó en São Paulo y Ohio que no quedaran stacks, funciones, clústeres, secretos, APIs ni buckets del despliegue. Esa cuenta se cerrará al terminar la revisión.
+* Los recursos de prueba creados para comprobar la cuenta nueva (un clúster DSQL y un control de acceso de CloudFront) se eliminaron en el mismo momento.
 * El despliegue evaluado se mantiene hasta que el equipo docente anuncie el cierre de la revisión. Después se elimina con `python scripts/deploy.py delete`, se comprueba que no queden recursos y se desactiva la clave de acceso del usuario de despliegue.
 
 ## 11. Problemas conocidos y restricciones
@@ -407,14 +474,15 @@ Se tomaron en el iPhone 15 Pro, con la PWA instalada desde la URL de CloudFront,
 
 Se utilizó **Claude Code (Anthropic)**, un asistente de programación que trabaja sobre el repositorio, con el modelo **Claude Opus 5.5**.
 
-* **Incorporación de la base (Erik):** PENDIENTE: confirmar si se usó IA al traer la base serverless al repositorio.
+* **Incorporación de la base (Erik):** apoyo con Claude Code y Claude Opus 5.5 para traer la base serverless al repositorio con el procedimiento de actualización del enunciado general (fusión con `upstream/main`), conservando el despliegue monolítico.
 * **Adaptación, despliegue e informe (Alvaro):**
   * Planificación de la entrega a partir del enunciado y de la guía de la base serverless.
-  * Guía paso a paso para configurar AWS y Google Cloud: la cuenta, el usuario IAM, los presupuestos y la clave de Maps. También el diagnóstico de la región bloqueada y del error de DSQL. Las acciones en las consolas las hizo el integrante.
+  * Guía paso a paso para configurar AWS y Google Cloud: las dos cuentas, los usuarios IAM, los presupuestos y la clave de Maps. También el diagnóstico de la región bloqueada, del error de DSQL y del bloqueo de CloudFront, y la variante con RDS que se preparó como plan B y no se entregó. Las acciones en las consolas y el contacto con AWS Support y con el profesor los hizo el integrante.
   * Identificación de las extensiones del grupo y su traslado a `serverless/`.
   * El cifrado Web Push propio, al descubrir que `pywebpush` no se podía empaquetar.
   * Las pruebas automatizadas.
   * El despliegue con los scripts de la base, la guía de la verificación manual y la redacción de este documento.
+  * La estimación de costos de la sección 10: la cargó en calculator.aws Claude, desde la app de escritorio con la extensión de Chrome, con supuestos de uso que definió el equipo. La línea de DSQL se calculó con la API de precios de AWS.
 
 ### Responsabilidad del equipo
 
