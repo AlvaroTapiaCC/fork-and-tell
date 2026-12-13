@@ -23,6 +23,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       SEED_DEMO_DATA: "true"
+      SEED_SHOWCASE_DATA: "true"
       MEDIA_STORAGE_BACKEND: ${MEDIA_STORAGE_BACKEND:-local}
       MEDIA_LOCAL_PATH: /data/media
       MEDIA_MAX_UPLOAD_BYTES: ${MEDIA_MAX_UPLOAD_BYTES:-10485760}

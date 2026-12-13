@@ -1,0 +1,6 @@
+# Emisor Web Push del grupo: acceso DSQL compartido para leer y borrar
+# suscripciones, y cryptography para el cifrado RFC 8291 y la firma VAPID.
+# No se usa pywebpush: depende de http-ece, que no publica wheels.
+# No instalar FastAPI, Mangum ni Pillow en el emisor.
+-r database.txt
+cryptography>=44,<51

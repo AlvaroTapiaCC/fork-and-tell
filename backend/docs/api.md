@@ -1156,7 +1156,7 @@ Es la evolución evidente para un despliegue real.
 
 ## Fuera de las épicas
 
-Dos cosas que el backend expone y que ninguna épica pide.
+Lo que el backend expone y que ninguna épica pide.
 
 ### CRUD de restaurantes
 
@@ -1175,6 +1175,21 @@ existe responde `409`, igual que al crear.
 > eliminar cualquier restaurante.** Esa simplificación permite practicar el
 > CRUD, pero **no es un modelo de autorización apropiado para producción**:
 > roles, ownership y moderación quedan para una evolución posterior.
+
+### Web Push del grupo
+
+Lo agrega el grupo desde la entrega 2; no es parte del código base.
+
+| Método y path | Resultado |
+| --- | --- |
+| `GET /api/v1/push/public-key` | `{ "public_key": "..." }`, la clave VAPID pública. `503` si no está configurada. |
+| `POST /api/v1/push/subscriptions` | Registra la suscripción del navegador para la sesión. Idempotente por `endpoint`. `204`. |
+| `DELETE /api/v1/push/subscriptions` | Elimina la suscripción `{ "endpoint": "..." }` de la sesión. `204`. |
+
+El emisor se instala con `set_notifier` y envía solo a las suscripciones de
+los destinatarios ya resueltos ([épica 14](#14-seguir-y-dejar-de-seguir-restaurantes)).
+El payload es `{ title, body, type, id, url }`, donde `url` es la ruta de la
+aplicación que muestra la actividad.
 
 ### Salud del servicio
 

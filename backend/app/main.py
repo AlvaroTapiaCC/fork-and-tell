@@ -17,6 +17,8 @@ from app.api.reviews import router as reviews_router
 from app.api.users import router as users_router
 from app.api.visits import router as visits_router
 from app.core.config import settings
+from app.services.notifications import set_notifier
+from app.services.push import send_activity_notification
 
 app = FastAPI(title="Fork & Tell API", version="0.1.0")
 app.add_middleware(
@@ -40,6 +42,11 @@ app.include_router(feed_router, prefix="/api/v1")
 app.include_router(push_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(visits_router, prefix="/api/v1")
+
+# The group's Web Push emitter receives the recipients the backend already
+# resolved from the follow graph; without VAPID keys there is nothing to send.
+if settings.vapid_public_key and settings.vapid_private_key:
+    set_notifier(send_activity_notification)
 
 
 @app.get(

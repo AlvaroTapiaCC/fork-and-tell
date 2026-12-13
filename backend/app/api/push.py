@@ -14,7 +14,12 @@ from app.services.auth import AuthenticatedSession
 router = APIRouter(prefix="/push", tags=["push"])
 
 
-@router.get("/public-key", response_model=VapidPublicKeyResponse)
+@router.get(
+    "/public-key",
+    response_model=VapidPublicKeyResponse,
+    summary="Public VAPID key",
+    responses={200: {"description": "The key the browser needs to subscribe to push."}},
+)
 def get_public_key():
     public_key = push_service.get_public_key()
     if not public_key:
@@ -28,6 +33,8 @@ def get_public_key():
 @router.post(
     "/subscriptions",
     status_code=status.HTTP_204_NO_CONTENT,
+    summary="Register a push subscription",
+    responses={204: {"description": "Stored, or updated if the endpoint was already known."}},
     dependencies=[Depends(require_trusted_origin)],
 )
 def create_subscription(
@@ -52,6 +59,8 @@ def create_subscription(
 @router.delete(
     "/subscriptions",
     status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove a push subscription",
+    responses={204: {"description": "Removed, or already absent for this session."}},
     dependencies=[Depends(require_trusted_origin)],
 )
 def delete_subscription(
